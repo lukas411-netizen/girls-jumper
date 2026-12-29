@@ -12,7 +12,9 @@ import { COUCH_INTRO, couchIntro, makeCouchIntro } from './intro_couch';
 import { TOP_M, TOP_Y, makeTopDoor } from './topdoor';
 import { FT, comma, feet, ftFrom, ftText } from './feet';
 import { PLAN, Weather } from './weather';
-import { SPOTS } from './climb';
+import { MEET, SPOTS } from './climb';
+import { makeStatic, phaseOf } from './static';
+import { halo, setGlow } from './glow';
 import { Surprises } from './surprise';
 import * as climbs from './climbs';
 import { snowSample } from './snow';
@@ -318,6 +320,7 @@ if (BDAY) surprise = new Surprises(scene, { hemi, sun, rim }, couchWall, audio, 
     pop('WHUMP!', 'eye', { x: VW() / 2, y: window.innerHeight * 0.3 });
   },
   eye() { if (gaze && gaze.phase === 'idle') gaze.next = 0; },
+  hush(on) { if (on) book.see('whale'); if (state === 'play' || state === 'dive') audio.setIntensity(on ? 0 : 1); if (on && gaze) gaze.next = Math.max(gaze.next, 14); },
 });
 type Curse = 'mirror' | 'floaty' | 'tiny' | 'rain';
 const curse = { kind: '' as Curse | '', t: 0 };
@@ -1325,7 +1328,7 @@ function settings(on: boolean) {
   show($('settings'), on); const note = document.getElementById('climbsN'), c = climbs.sum(); if (!on || !note) return;
   note.textContent = c.n ? `${c.n} climb${c.n > 1 ? 's' : ''} here. Half passed ${comma(c.half)} ft.` : 'No climbs here yet.';
 }
-const TEST_NAME: Record<string, string> = { tv: 'TV', sit: 'Sits down', lights: 'Lights out', warm: 'Warm air' };
+const TEST_NAME: Record<string, string> = { tv: 'TV', sit: 'Sits down', lights: 'Lights out', warm: 'Warm air', night: 'Night light', shape: 'Huge shape' };
 $('play').onclick = () => play(BDAY ? heroSel : undefined, BDAY ? false : undefined);
 if (BDAY) {
   $('pickKeira').onclick = () => { pickHero(0); setHome(); };
@@ -1337,7 +1340,7 @@ if (BDAY) {
   $('setBtn').onclick = () => { audio.unlock(); audio.click(); settings(true); };
   if (TESTING) {
     const row = document.createElement('div'); row.id = 'testRow'; row.innerHTML = '<small>Test: start at</small>';
-    for (const [kind, ft] of [...PLAN.map(([k, f]) => [k, f] as const), ...Object.entries(SPOTS)].sort((a, b) => a[1] - b[1])) { const b = document.createElement('button'); b.innerHTML = `${TEST_NAME[kind] ?? kind}<i>${comma(ft)} ft</i>`; b.dataset.k = kind; b.onclick = () => { settings(false); play(heroSel, false, ft - 80); }; row.append(b); }
+    for (const [kind, ft] of [...PLAN.map(([k, f]) => [k, f] as const), ...Object.entries(SPOTS), ['static', MEET.static!] as const].sort((a, b) => a[1] - b[1])) { const b = document.createElement('button'); b.innerHTML = `${TEST_NAME[kind] ?? kind}<i>${comma(ft)} ft</i>`; b.dataset.k = kind; b.onclick = () => { settings(false); play(heroSel, false, ft - 80); }; row.append(b); }
     const note = document.createElement('small'); note.id = 'climbsN'; row.append(note);
     $('setBack').before(row);
   }
@@ -1435,6 +1438,21 @@ function hitHazard(h: Hazard) {
   particles.emit(B.x, B.y + 0.6, 0, 16, { color: [0xffe14a, 0xffffff], speed: 6, size: 0.1, life: 0.5 });
 }
 
+/** the stuffing's static: only the spark itself stings, and a kick at either tuft puts an end to it */
+function staticStep(h: Hazard) {
+  const ph = phaseOf(h), near = Math.abs(h.y - camY) < halfH - 0.5;
+  if (near && !h.seen) { h.seen = true; book.see('static'); }
+  if (near && ph !== h.cue) { if (ph === 1) audio.crackle(); if (ph === 2) audio.spark(); }
+  h.cue = ph;
+  const dy = Math.abs(h.y - (B.y + 0.7));
+  if (kickT > 0 && h.range.some((x) => Math.hypot(x - B.x, dy) < KICK_R)) { kickHit(h); return; }
+  if (ph !== 2 || dy > 0.7 || B.x < h.range[0] - 0.2 || B.x > h.range[1] + 0.2 || B.hurt > 0 || B.rush > 0 || hold) return;
+  B.hurt = 1.2; B.vy = Math.min(B.vy, -4); pound = false; perfectStreak = 0; lastHurt = { kind: 'static', rare: '', t: time }; runBites.push('static');
+  if (combo > 0) pop('COMBO LOST', 'zzz', toScreen(B.x, B.y + 2.4)); combo = 0; comboT = 0;
+  audio.crumble(); vibrate(80); shake = Math.max(shake, 0.3); pop('ZAP!', 'boing');
+  particles.emit(B.x, B.y + 0.7, 0.2, 18, { color: [0xffffff, 0xb9c0ff, 0x8f8cff], speed: 6, size: 0.07, life: 0.5 });
+}
+
 function hazardsAndPowers(dt: number) {
   if (tilt.calib > 0) tilt.calib -= dt;
   if (B.hurt > 0) B.hurt -= dt;
@@ -1454,6 +1472,7 @@ function hazardsAndPowers(dt: number) {
   }
   for (const h of level.hazards) {
     if (!h.alive) continue;
+    if (h.kind === 'static') { staticStep(h); continue; }
     if (BDAY && !h.seen && Math.abs(h.y - camY) < halfH - 0.5) { h.seen = true; book.see(bookId(h)); }
     if (h.kind === 'lantern' && h.lure && h.parts) {
       // the lanternfish's lure: harmless, and good for a few pennies
@@ -1829,7 +1848,7 @@ function step(dt: number) {
     } else (spellRing.material as THREE.MeshBasicMaterial).opacity = 0;
   }
   if (surprise) {
-    surprise.update(dt, { ft: maxY * METERS * FT, camY, halfH, halfW: halfH * camera.aspect, inset: Math.max(0, 210 / window.innerHeight * halfH - 2), on: state === 'play' || state === 'dive' });
+    surprise.update(dt, { ft: maxY * METERS * FT, camY, halfH, halfW: halfH * camera.aspect, inset: Math.max(0, 210 / window.innerHeight * halfH - 2), on: state === 'play' || state === 'dive', x: B.x, y: B.y });
     shake = Math.max(shake, surprise.quake * 0.55);
     if (surprise.dust > 0 && Math.random() < dt * 70) particles.emit((Math.random() * 2 - 1) * halfH * camera.aspect, camY + halfH + 0.5, Math.random() * 1.6 - 0.6, 1, { color: [0x8a6c48, 0x5e4a38, 0xa08562], speed: 0.9, up: -2.5, size: 0.06, life: 2.4, g: 5 });
   }
@@ -2053,8 +2072,8 @@ function warm() {
     for (const v of [1, 10, 25] as const) add(makePenny(0, 0, v).m);
     add(makeGood('button', 0, 0).m); add(makeGood('thread', 0, 0).m); add(makeBrickMan(seat).m);
     add(makeComb(0, 0, 4.3, 1).m); add(makeKeys(0, 0).m); add(makePower('magnet', 0, 0, undefined, true).m); add(makePower('home', 0, 0, 'kite').m);
-    add(snowSample());
-    renderer.compile(kit, camera, scene);
+    add(snowSample()); add(makeStatic(0, 0, 2).m); setGlow(1); add(halo('lure')); add(halo('ghost'));
+    renderer.compile(kit, camera, scene); setGlow(0);
   } catch (e) { console.warn('warm-up skipped', e); }
 }
 

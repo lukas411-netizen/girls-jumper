@@ -171,7 +171,7 @@ export class WeirdScenery {
     const high = metres > 100;
     // springs belong to The Springs; the lost things thin out the deeper you go
     const springy = metres > 130 && metres < 420;
-    const kind = high && r < 0.07 ? 'door' : high && r < 0.13 ? 'stairs'
+    const kind = metres * 3.28084 > 4800 && r < 0.45 ? 'jelly' : high && r < 0.07 ? 'door' : high && r < 0.13 ? 'stairs'
       : r < (springy ? 0.5 : 0.2) ? 'spring' : r < 0.58 ? 'jelly' : r < 0.66 ? 'pencil' : r < 0.72 ? 'card' : r < 0.79 ? 'brick' : r < 0.85 ? 'sock'
       : r < 0.9 ? 'popcorn' : r < 0.94 ? 'button' : r < 0.97 ? 'coin' : 'thread';
     const make: Record<string, () => THREE.Object3D> = { spring: giantSpring, jelly: dustClump, pencil: lostPencil, card: lostCard, brick: toyBrick, sock: lostSock, popcorn, button: bigButton, coin: giantCoin, thread, door, stairs };

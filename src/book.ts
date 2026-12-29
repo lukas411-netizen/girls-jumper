@@ -6,6 +6,7 @@ import { GHOST, MEET, SPOTS } from './climb';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { makePeeper, makeMoth, makeLantern, makeSnapper, Hazard, HazardKind, Platform } from './world';
+import { makeStatic } from './static';
 import { makeBrickMan, makeCrumb, makeCrayon } from './lost';
 import { wisp, door, stairs, whale } from './weird';
 import { seamEye, lostPencil } from './couch';
@@ -37,6 +38,7 @@ export const ENTRIES: Entry[] = [
   { id: 'lolly', name: 'Fuzzy Lollipop', creature: true, where: met('lolly'), text: 'Cherry, once. Step on it and you are going nowhere fast.', make: () => makeLolly(fakePlat).m },
   { id: 'ball', name: 'The Empty Hamster Ball', creature: true, where: met('ball'), text: 'It rolls back and forth, back and forth. Nobody is inside. Somebody was.', make: () => makeBall(0, 0, [0, 0]).m },
   { id: 'teeth', name: "Grandpa's Other Teeth", creature: true, where: met('teeth'), text: 'He lost them laughing. They are still laughing.', make: () => makeTeeth(0, 0, [0, 0]).m },
+  { id: 'static', name: 'Static', where: met('static'), text: 'Stuffing that was rubbed the wrong way. It crackles, then it snaps. Wait for the snap, then go.', make: () => { const h = makeStatic(0, 0, 0.75); for (const k of ['bolt', 'glowa', 'glowb']) ((h.parts![k] as THREE.Mesh).material as THREE.Material).opacity = 0.9; return h.m; } },
   { id: 'bunny', name: 'Dust Bunny', where: `Above ${ftFrom(40)} ft`, text: 'Round, soft and pleased to see you. Land on one. It goes boing.', make: () => bunnyMesh().g },
   { id: 'home', name: 'A Lost Thing Going Home', where: `Above ${ftFrom(40)} ft`, text: 'Somebody upstairs has gone looking for it. So up it goes. Grab on.', make: () => homeThing('kite') },
   { id: 'breath', name: 'The Warm Breath', rare: true, where: `Rare, above ${ftFrom(120)} ft`, text: 'Warm air from somewhere far below. It smells a little of lake. Somebody very big just sighed.', make: thing('breath', 1.8, 'star') },

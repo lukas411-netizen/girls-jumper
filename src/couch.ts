@@ -351,6 +351,7 @@ export const ZONES = [
   { m: 1300 / FT, name: 'The Lining', wall: 0x3e3a7c },
   { m: 2300 / FT, name: 'The Back of the Couch', wall: 0x60401f },
   { m: 3600 / FT, name: 'Where the Light Stops', wall: 0x1a1722 },
+  { m: 4800 / FT, name: 'The Stuffing', wall: 0x8d86a8 },
 ];
 const zc = new THREE.Color(), zc2 = new THREE.Color();
 /** which zone a height is in, and the wall colour there (blended over 40 m at each border) */
