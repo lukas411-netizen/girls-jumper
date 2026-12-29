@@ -537,7 +537,9 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   /* the test link only: start a climb just below each kind of weather (main.ts TESTING) */
   #testRow { display:grid; grid-template-columns:1fr 1fr; gap:8px; border-top:1.5px dashed var(--ink); padding-top:10px; }
   #testRow small { grid-column:1/-1; font:400 14px var(--type); }
-  #testRow button { all:unset; cursor:pointer; box-sizing:border-box; height:44px; text-align:center; background:var(--tealb); color:#fff; border-radius:3px; box-shadow:0 3px 0 rgba(0,0,0,.3); font:400 16px/46px var(--slab); text-transform:capitalize; }
+  #testRow button { all:unset; cursor:pointer; box-sizing:border-box; height:46px; padding-top:6px; text-align:center; background:var(--tealb); color:#fff; border-radius:3px; box-shadow:0 3px 0 rgba(0,0,0,.3); font:400 15px/18px var(--slab); }
+  #testRow button::first-letter { text-transform:uppercase; }
+  #testRow button i { display:block; font:400 12px/16px var(--type); }
   #testRow button:focus-visible { outline:3px solid var(--tick); outline-offset:2px; }
   #setBack { display:grid !important; place-items:center; text-align:center; background:var(--tick) !important; color:var(--tickink) !important; border:0 !important; border-radius:3px !important; height:50px; padding:0 !important; box-shadow:0 3px 0 rgba(0,0,0,.3) !important; font:400 20px var(--slab) !important; text-shadow:none !important; }
   /* the end ticket: AGAIN and home always stay on the screen; on a short one the ticket gives way and scrolls */

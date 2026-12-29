@@ -228,7 +228,11 @@ export class WeirdScenery {
     }
     // The Eye in the Seam. Asleep: no rip at all. When it wakes, the fabric tears open
     // high on one side, the eye opens, watches you, then the seam closes again.
-    if (this.stare > 0 && this.stareS < 0.01) { this.eyeSide = Math.random() < 0.5 ? -1 : 1; this.eyeY = camY; }
+    if (this.stare > 0 && this.stareS < 0.01) {
+      // on the side the next frame slat is not, so nothing hangs in front of it
+      const sl = this.pieces.filter((p) => p.kind === 'slat' && p.obj.position.y > camY + 5).sort((a, b) => a.obj.position.y - b.obj.position.y)[0];
+      this.eyeSide = sl ? -Math.sign(sl.obj.position.x) : Math.random() < 0.5 ? -1 : 1; this.eyeY = camY;
+    }
     this.stareS += (this.stare - this.stareS) * Math.min(1, dt * (this.stare > this.stareS ? 2.2 : 3.5));
     const st = this.stareS < 0.004 ? 0 : this.stareS;
     this.eye.position.set(this.eyeSide * 4.2, camY + 12.5 - (camY - this.eyeY) * 0.35, -43);
