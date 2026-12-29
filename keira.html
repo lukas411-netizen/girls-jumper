@@ -5,6 +5,10 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#2f8cff">
+<script>/* the game below is the untouched original; this only keeps its saves apart from the house game */
+(function(){try{var S=Storage.prototype,g=S.getItem,t=S.setItem,r=S.removeItem,L=window.localStorage,P='jumper.';
+if(g.call(L,P+'made')===null){['keiramila.save.v1','ung_book','ung_book_seen','ung_hero','ung_runs','ung_daily'].forEach(function(k){var v=g.call(L,k);if(v!==null)t.call(L,P+k,v)});t.call(L,P+'made','1')}
+S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v){t.call(this,this===L?P+k:k,v)};S.removeItem=function(k){r.call(this,this===L?P+k:k)}}catch(e){}})()</script>
 <title>Couch World</title>
 <style>
   :root {
