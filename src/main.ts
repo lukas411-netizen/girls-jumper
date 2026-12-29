@@ -201,10 +201,6 @@ let spellT = 0;
 const isMila = () => BDAY && bob === kids[1];
 const isKeira = () => BDAY && bob === kids[0];
 let zzzT = 0;
-// (left from the tag-team days: each girl once had her own boost charge; nothing shows them now)
-const MAX_CHARGES = [1, 2];
-const charges = [1, 2];
-let swapCD = 0;
 let landT = 9, landTop = 0, landD = 0;   // a beat of contact with the cushion before she springs off (drawn, not simulated)
 let pound = false;          // George's ground pound is underway
 // Held for a moment by one of the lost things: sitting in the spoon's bowl before it flings, or running up the comb.
@@ -248,7 +244,7 @@ let kickCD = 0, kickT = 0, kickHits = 0;
 let combo = 0, comboT = 0, bestCombo = 0;
 const COMBO_TIME = 3.5;
 const mult = () => (BDAY ? 1 + combo : 1);
-function refill() { B.boostReady = true; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
+function refill() { B.boostReady = true; if (BDAY) pugCharge = 1; }
 function kick() {
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold) return;
   kickCD = KICK_CD; kickT = KICK_TIME; kickHits = 0;
@@ -582,7 +578,7 @@ function play(who?: number, daily?: boolean) {
   audio.startMusic(1);
   audio.setIntensity(1);
   audio.click();
-  if (state === 'over') toTitle();
+  if (state === 'over') { toTitle(); if (BDAY) for (const k of kids) k.root.visible = k === bob; }   // the start screen shows both girls; the climb only hers
   state = 'launch';
   launchT = 0;
   tiltRecenter();
@@ -592,7 +588,7 @@ function play(who?: number, daily?: boolean) {
   show(ui.over, false);
   maxY = 0; runBolts = 0; sentBolts = 0; nextMilestone = 100; perfectStreak = 0;
   gotClear(); runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 };
-  refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; swapCD = 0; kickCD = 0; kickT = 0;
+  refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; kickCD = 0; kickT = 0;
   hold = null; gum = false; stuck = 0; strand = 0; edgeT = 9; chan = 4; met = new Set(); stopRide();
   gaze?.reset(); curse.kind = ''; curse.t = 0;
   setTeamUi();
@@ -661,26 +657,6 @@ function groundPound() {
   audio.whoosh(); vibrate(20);
 }
 
-function tag(i: number) {
-  if (!BDAY || (state !== 'play' && state !== 'dive') || paused) return;
-  const cur = heroIdx();
-  if (i === cur || swapCD > 0 || i < 0 || i >= kids.length) return;
-  swapCD = 0.3;
-  const prev = bob;
-  prev.root.visible = false; prev.thrust = 0;
-  bob = kids[i];
-  bob.root.visible = true; bob.spin = 0; bob.twirl = prev.twirl; bob.lean = prev.lean; bob.idle = false;
-  bob.root.position.set(B.x, B.y, B.z);
-  bob.play(B.vy > 1 ? 'jump' : 'fall', 0.05); bob.kick(-5);
-  bubble.visible = false; B.float = 0;
-  B.boostReady = charges[i] > 0;
-  setTeamUi();
-  audio.whoosh(); vibrate(12);
-  const col = i === 0 ? [0xc8b4ff, 0xffffff] : i === 1 ? [0x7fffe0, 0xffffff] : [0xffc66b, 0xffffff];
-  particles.emit(B.x, B.y + 0.7, 0, 22, { color: col, speed: 4.5, size: 0.11, life: 0.45, grow: 1 });
-  pop(['KEIRA!', 'MILA!', 'GEORGE!'][i], 'tag', toScreen(B.x, B.y + 2.1));
-}
-
 function addCombo(at: { x: number; y: number }, label: string) {
   combo = Math.min(combo + 1, 9); comboT = COMBO_TIME; bestCombo = Math.max(bestCombo, combo);
   pop(`${label} x${mult()}`, 'combo', { x: at.x, y: at.y - (combo % 3) * 30 });
@@ -735,14 +711,6 @@ function setKickUi() {
 }
 function setTeamUi() {
   if (!teamEl) return;
-  const cur = heroIdx();
-  teamEl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-    const i = Number(b.dataset.i);
-    b.classList.toggle('on', i === cur);
-    b.classList.toggle('ready', true);
-    const dots = b.querySelector('i');
-    if (dots) dots.textContent = '';
-  });
   const cb = document.getElementById('compBtn');
   if (cb) {
     cb.className = companion ?? '';
@@ -751,9 +719,6 @@ function setTeamUi() {
     cb.innerHTML = companion === 'george' ? `<b>G</b>POUND<i>${pugCharge > 0 ? '•' : ''}</i>` : '<b>O</b>OWL<i>fetch</i>';
   }
 }
-teamEl?.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => {
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); tag(Number(b.dataset.i)); });
-});
 document.getElementById('compBtn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); groundPound(); });
 
 // coming from the house: a way back, and the house can pick who plays
@@ -764,11 +729,6 @@ if (FROM_HOUSE) {
   // they came down the couch from the house, so the way home is as big a ticket as AGAIN, and the start screen is the small one
   const oh = document.getElementById('overHouse'), hm = document.getElementById('home');
   if (oh && hm) { oh.classList.add('gobtn'); oh.innerHTML = 'HOME'; oh.parentElement!.parentElement!.insertBefore(oh, oh.parentElement); hm.innerHTML = '<b>start screen</b>'; }
-}
-// the swap badges wear the girls' faces (the same pictures as the start screen)
-for (const who of ['keira', 'mila']) {
-  const face = document.querySelector<HTMLElement>(`.hero.${who} .face`), badge = document.querySelector<HTMLElement>(`#team .${who} b`);
-  if (face && badge) { const img = getComputedStyle(face).backgroundImage; if (img && img !== 'none') { badge.style.backgroundImage = img; badge.classList.add('pic'); } }
 }
 for (const id of ['houseBtn', 'overHouse']) { const el = document.getElementById(id); if (el) el.onclick = () => { audio.click(); location.href = HOUSE_URL; }; }
 
@@ -1147,7 +1107,6 @@ window.addEventListener('keydown', (e) => {
   }
   if (state === 'intro') { if (e.code === 'Escape' || e.code === 'Enter') introPlayer?.skip(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-  if (e.code === 'Digit1') tag(0); else if (e.code === 'Digit2') tag(1); else if (e.code === 'Digit3') tag(2);
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -1409,7 +1368,6 @@ function hazardsAndPowers(dt: number) {
       addCombo(toScreen(h.x, hazY(h) + 1.1), 'CLOSE CALL');
     }
   }
-  if (swapCD > 0) swapCD -= dt;
   if (kickT > 0) kickT -= dt;
   if (kickCD > 0) kickCD = Math.max(0, kickCD - dt);
   if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
@@ -1893,17 +1851,13 @@ function tapeUpdate() {
   if (next) { nextEl.innerHTML = `${next.pic}<span>${next.name} ${next.m}+</span>`; nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
 }
 
-let tagHint = false;
 function updateHud() {
   if (state === 'play' || state === 'dive') {
     ui.height.textContent = String(Math.floor(maxY * METERS));
     tapeUpdate();
     ui.hudBolts.textContent = String(runBolts);
-    const friend = false;
     ui.boostPip.classList.toggle('ready', B.boostReady || B.rush > 0);
-    ui.boostPip.classList.toggle('tagme', friend);
     ui.boostPip.classList.toggle('fx', B.rush > 0 || B.magnet > 0);
-    if (teamEl && friend !== tagHint) { tagHint = friend; const cur = heroIdx(); teamEl.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => b.classList.toggle('tagme', friend && Number(b.dataset.i) !== cur && charges[Number(b.dataset.i)] > 0)); }
     if (curseEl) { show(curseEl, curse.t > 0); if (curse.t > 0) curseEl.textContent = 'CURSED: ' + CURSE_NAMES[curse.kind as Curse].replace('!', '') + ' ' + Math.ceil(curse.t); }
     ui.boostPip.textContent = BDAY ? (B.rush > 0 ? 'HOLD ON!' : B.magnet > 0 ? `MAGNET ${Math.ceil(B.magnet)}` : '')
       : B.rush > 0 ? 'ROCKET RUSH!' : B.magnet > 0 ? `MAGNET ${Math.ceil(B.magnet)}` : B.boostReady ? 'ROCKET READY' : 'RECHARGING…';
@@ -1957,7 +1911,7 @@ function frame(now: number) {
 }
 
 // Build every shader once before the first jump, so nothing stutters the first time it shows up mid-climb:
-// the other girl on a swap (13 shaders at once, over a second on a slow tablet), a lost thing, Harold's eye.
+// the other girl on the next climb (13 shaders at once, over a second on a slow tablet), a lost thing, Harold's eye.
 function warm() {
   try {
     renderer.compile(scene, camera);   // walks hidden things too
@@ -2021,5 +1975,5 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE || (!autopilot && !introSeen(COUCH_INTRO.id)))) startIntro();
-  (window as any).__game = { scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };
+  (window as any).__game = { scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };
 })();

@@ -9,6 +9,7 @@ Keira and Mila bounce up through the inside of a couch. A standalone copy of the
 **Round one (2026-12-29)**
 - The opening story plays on the first visit. Lost things go in a Finds box on the start screen; the count lives in the Book's save. A one-of-a-kind find still stops turning up once it is found.
 - Safe landings from Dad's version, in `src/main.ts` under "SAFE LANDINGS". Luke likes the tilt as it is, so the tilt is unchanged.
+- The girl is picked on the start screen only: no swap badges or number keys in the climb (`tools/couch-round/onegirl.cjs`).
 - Still open: the door at the top, what the brass key is for, earning George and the owl, what pennies buy.
 
 - Test link: `npm run build`, then `node tools/test-link/make.mjs dist-test`. The notes are in that file.
