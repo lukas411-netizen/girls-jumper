@@ -48,9 +48,9 @@ const tests = {
     const t = await page.locator('#overRows').innerText(); say('ticket', !/house/i.test(t) && /Finds box/.test(t), JSON.stringify(t));
     await page.reload(); await page.waitForFunction(() => !!window.__game, null, { timeout: 60000 }); await page.waitForTimeout(1500);
     say('second visit goes straight in', await page.evaluate(() => __game.state) === 'title'); await page.screenshot({ path: out + '/title.png' });
-    say('count kept', await page.locator('#findsBtn').innerText() === '2/13' || /2\s*\/\s*13/.test(await page.locator('#findsBtn').innerText()), await page.locator('#findsBtn').innerText());
-    await page.locator('#findsBtn').click(); await page.waitForTimeout(800); await page.screenshot({ path: out + '/finds.png' });
-    await page.locator('#bookBack').click(); await page.locator('#bookBtn').click(); await page.waitForTimeout(500); say('Book still opens', await page.locator('#bookTitle').innerText() === 'Book of Weird Things');
+    say('count kept', /2\s*\/\s*13/.test(await page.locator('#findsBtn').textContent()), await page.locator('#findsBtn').textContent());
+    await page.locator('#setBtn').click(); await page.locator('#findsBtn').click(); await page.waitForTimeout(800); await page.screenshot({ path: out + '/finds.png' });
+    await page.locator('#bookBack').click(); await page.locator('#setBtn').click(); await page.locator('#bookBtn').click(); await page.waitForTimeout(500); say('Book still opens', await page.locator('#bookTitle').innerText() === 'Book of Weird Things');
     say('house save never made', await page.evaluate(() => !Object.keys(localStorage).some((k) => /kmhouse/.test(k))), await page.evaluate(() => Object.keys(localStorage).join(' ')));
     say('no page errors', !errors.length, errors.join()); await browser.close();
   },

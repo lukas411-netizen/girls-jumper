@@ -996,7 +996,7 @@ function countUp(el: HTMLElement, to: number, fmt: (n: number) => string, delay:
   requestAnimationFrame(tick);
 }
 function showRecap(score: number, isBest: boolean, prevBest: number) {
-  const recap = $('recap'); recap.classList.remove('skip');
+  const recap = $('recap'); recap.classList.remove('skip'); recap.scrollTop = 0;
   recap.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) recap.classList.add('skip'); };
   const zone = zoneOf(score), nz = nextZone(score);
   $('overTitle').textContent = isBest ? 'Your highest climb yet!' : score >= prevBest * 0.8 && score > 30 ? 'So close to your best' : score < 20 ? 'Oof. Shake it off' : 'Nice climb';
@@ -1014,11 +1014,13 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     d.innerHTML = `<span class="ic">${icon}</span><span>${kick ? `<small class="kick">${kick}</small>` : ''}<b>${title}</b><small>${sub}</small></span>${extra}`;
     rows.appendChild(d); return d;
   };
-  const coins = (n: number) => `${n} ${n === 1 ? 'coin' : 'coins'}`, kept = purse.have();
-  const pr = row('<span class="nut"></span>', runBolts > 0 ? coins(runBolts) : 'No coins this time', BDAY ? `You have ${kept.coins}` : `Your jar holds ${save.bolts}`);
-  if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, coins, 1300, 600);
-  if (runGoods.button) row('<span class="nut button"></span>', `${runGoods.button} ${runGoods.button === 1 ? 'button' : 'buttons'}`, `You have ${kept.button}`);
-  if (runGoods.thread) row('<span class="nut thread"></span>', `${runGoods.thread} ${runGoods.thread === 1 ? 'spool' : 'spools'} of thread`, `You have ${kept.thread}`);
+  if (BDAY) {   // coins, buttons and thread side by side: one short row, so the ticket stays short
+    const kept = purse.have(), d = document.createElement('div'); d.className = 'goods st'; d.style.setProperty('--i', String(i++));
+    d.innerHTML = ([['', runBolts, kept.coins], ['button', runGoods.button, kept.button], ['thread', runGoods.thread, kept.thread]] as const)
+      .map(([k, got, all]) => `<span><i class="nut ${k}"></i><b>+${got}</b><small>have ${all}</small></span>`).join('');
+    rows.appendChild(d);
+    if (runBolts > 0) countUp(d.querySelector('b')!, runBolts, (n) => `+${n}`, 1300, 600);
+  } else row('<span class="nut"></span>', `${runBolts} coins`, `Your jar holds ${save.bolts}`);
   if (BDAY && runFinds.length) {
     const uniq = [...new Set(runFinds)];
     const thumbs = uniq.slice(0, 4).map((id) => { const p = book.pic(id); return p ? `<img src="${p}" alt="">` : ''; }).join('');
@@ -1140,9 +1142,11 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
     if (state === 'intro') { introPlayer?.next(); return; }
+    if (cardUp()) return;
     if (state === 'title') play(); else if (state === 'over' && overT > 1) play(); else boost();
   }
   if (state === 'intro') { if (e.code === 'Escape' || e.code === 'Enter') introPlayer?.skip(); return; }
+  if (e.code === 'Escape' && cardUp()) { backOnce(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1187,11 +1191,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) toggl
 // even where the page is not told it is hidden, and the Android back button steps back one thing at a time:
 // out of the story, the Book or the look shop, into a pause, off the score card, and from the start screen home.
 onSleep(() => { togglePause(true); audio.sleep(); });
+/** the Book or the settings card is open over the start page */
+function cardUp() { return state === 'title' && ['book', 'settings'].some((id) => !$(id).classList.contains('hidden')); }
 function backOnce(): boolean {
   const up = (id: string) => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); };
   if (state === 'loading') return true;
   if (state === 'intro') { introPlayer?.skip(); return true; }
   if (up('book')) { $('bookBack').click(); return true; }
+  if (up('settings')) { settings(false); return true; }
   if (state === 'skins') { closeSkins(); return true; }
   if (paused) return true;
   if (state === 'play' || state === 'dive' || state === 'launch') { togglePause(true); return true; }
@@ -1253,16 +1260,21 @@ function setHome() {
     : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   const bar = document.getElementById('bookBar'); if (bar) bar.style.width = (book.found / BOOK_TOTAL * 100).toFixed(0) + '%';
   let seen = 0; try { seen = Number(localStorage.getItem(K('ung_book_seen')) || 0); } catch { /* storage blocked */ }
-  const nb = document.getElementById('bookNew'); if (nb) { const n = book.found - seen; show(nb, n > 0); nb.textContent = String(n); }
+  for (const id of ['bookNew', 'setNew']) { const nb = document.getElementById(id); if (nb) { const n = book.found - seen; show(nb, n > 0); nb.textContent = String(n); } }
 }
+/** the settings card on the start page: the Book, the Finds box and the sound */
+function settings(on: boolean) { show($('settings'), on); }
 $('play').onclick = () => play(BDAY ? heroSel : undefined, BDAY ? false : undefined);
 if (BDAY) {
   $('pickKeira').onclick = () => { pickHero(0); setHome(); };
   $('pickMila').onclick = () => { pickHero(1); setHome(); };
   $('dailyBtn').onclick = () => play(heroSel, true);
   const bookEl = $('book');
-  $('bookBtn').onclick = () => { audio.unlock(); audio.click(); $('bookTitle').textContent = 'Book of Weird Things'; book.build($('bookGrid'), $('bookCount'), tip); show(bookEl, true); show(ui.menu, false); try { localStorage.setItem(K('ung_book_seen'), String(book.found)); } catch { /* storage blocked */ } setHome(); };
-  $('findsBtn').onclick = () => { audio.unlock(); audio.click(); $('bookTitle').textContent = 'Finds'; book.buildFinds($('bookGrid'), $('bookCount')); $('bookGrid').scrollTop = 0; show(bookEl, true); show(ui.menu, false); };
+  $('bookBtn').onclick = () => { audio.unlock(); audio.click(); settings(false); $('bookTitle').textContent = 'Book of Weird Things'; book.build($('bookGrid'), $('bookCount'), tip); show(bookEl, true); show(ui.menu, false); try { localStorage.setItem(K('ung_book_seen'), String(book.found)); } catch { /* storage blocked */ } setHome(); };
+  $('findsBtn').onclick = () => { audio.unlock(); audio.click(); settings(false); $('bookTitle').textContent = 'Finds'; book.buildFinds($('bookGrid'), $('bookCount')); $('bookGrid').scrollTop = 0; show(bookEl, true); show(ui.menu, false); };
+  $('setBtn').onclick = () => { audio.unlock(); audio.click(); settings(true); };
+  $('setBack').onclick = () => { audio.click(); settings(false); };
+  $('settings').onclick = (e) => { if (e.target === e.currentTarget) settings(false); };   // a tap beside the card closes it too
   $('bookBack').onclick = () => { audio.click(); show(bookEl, false); show(ui.menu, true); };
 }
 function setDailyLabel() {

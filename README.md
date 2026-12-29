@@ -15,7 +15,8 @@ Keira and Mila bounce up through the inside of a couch. A standalone copy of the
 - Coins, buttons and thread are saved the moment they are picked up, in `purse.v1` (`src/purse.ts`). Coins are for the store, buttons and thread for new clothes. Neither the store nor the clothes exist yet.
 - What is picked up flies to its counter (`src/pickups.ts`, borrowed from Dad's version). Buttons come about every 50 m, thread about every 100 m (`tryGood` in `src/world.ts`).
 - Brick Man is a toy figure now (`src/lost.ts`). Keep toy makers' names and logos off him.
-- Check: `tools/couch-round/goods.cjs`.
+- The start page has what is saved up at the top left and a settings button at the top right (Book, Finds, sound). On a short screen the end ticket scrolls and AGAIN stays put.
+- Checks: `tools/couch-round/goods.cjs`, and `screens.cjs` for short and tall screens.
 - Still open: the door at the top, what the brass key is for, earning George and the owl, what pennies buy.
 
 - Test link: `npm run build`, then `node tools/test-link/make.mjs dist-test`. The notes are in that file.

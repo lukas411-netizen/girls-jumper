@@ -17,7 +17,7 @@ const HOUSE = '{"coins":7,"mine":"leave me"}';
     await grab(k, v);
     await page.waitForFunction(() => document.querySelector('.pk-fly'), null, { timeout: 5000 }); const mid = await read();
     // a still of it on its way: a copy held where it is a third of the way through, because taking a picture is slower than the flight
-    await page.evaluate((k) => { const el = document.querySelector('.pk-fly'), a = el?.getAnimations()[0]; if (!a) return; const was = a.currentTime; a.currentTime = k === 'coin' ? 330 : 420; const c = el.cloneNode(); c.className = 'pk-fly-still'; c.style.cssText += `;position:absolute;width:32px;height:32px;background-size:100% 100%;transform:${getComputedStyle(el).transform}`; a.currentTime = was; el.parentElement.append(c); }, k);
+    await page.evaluate((k) => { const el = document.querySelector('.pk-fly'), a = el?.getAnimations()[0]; if (!a) return; const was = a.currentTime; a.currentTime = k === 'coin' ? 330 : 200; const c = el.cloneNode(); c.className = 'pk-fly-still'; c.style.cssText += `;position:absolute;width:32px;height:32px;background-size:100% 100%;transform:${getComputedStyle(el).transform}`; a.currentTime = was; el.parentElement.append(c); }, k);
     await page.screenshot({ path: `${out}/fly-${k}${v || ''}.png` }); await page.evaluate(() => document.querySelectorAll('.pk-fly-still').forEach((x) => x.remove()));
     await page.waitForFunction(() => !document.querySelector('.pk-fly'), null, { timeout: 8000 }); await page.waitForTimeout(150); const end = await read();
     say(`${k} ${v || ''} waits, then counts`, mid.chips[i] < n && end.chips[i] === n, `${mid.chips} then ${end.chips}`);
