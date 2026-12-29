@@ -10,6 +10,12 @@ Keira and Mila bounce up through the inside of a couch. A standalone copy of the
 - The opening story plays on the first visit. Lost things go in a Finds box on the start screen; the count lives in the Book's save. A one-of-a-kind find still stops turning up once it is found.
 - Safe landings from Dad's version, in `src/main.ts` under "SAFE LANDINGS". Luke likes the tilt as it is, so the tilt is unchanged.
 - The girl is picked on the start screen only: no swap badges or number keys in the climb (`tools/couch-round/onegirl.cjs`).
+
+**Round two (2026-12-29)**
+- Coins, buttons and thread are saved the moment they are picked up, in `purse.v1` (`src/purse.ts`). Coins are for the store, buttons and thread for new clothes. Neither the store nor the clothes exist yet.
+- What is picked up flies to its counter (`src/pickups.ts`, borrowed from Dad's version). Buttons come about every 50 m, thread about every 100 m (`tryGood` in `src/world.ts`).
+- Brick Man is a toy figure now (`src/lost.ts`). Keep toy makers' names and logos off him.
+- Check: `tools/couch-round/goods.cjs`.
 - Still open: the door at the top, what the brass key is for, earning George and the owl, what pennies buy.
 
 - Test link: `npm run build`, then `node tools/test-link/make.mjs dist-test`. The notes are in that file.

@@ -506,6 +506,23 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   /* the way home is a full ticket */
   #overHouse.gobtn { background:var(--card) !important; color:var(--ink) !important; rotate:3deg; font:400 30px/66px var(--slab) !important; box-shadow:none !important; width:100% !important; height:66px !important; padding:0 0 0 44px !important; letter-spacing:.06em !important; clip-path:none; }
   #overHouse.gobtn::after { content:'No. 0013'; }
+
+  /* ---- coins, buttons and thread: the counters, and the one that flies to them (src/pickups.ts) ---- */
+  #chips { display:flex; gap:7px; margin-left:auto; pointer-events:none; }
+  #chips .chip { font-size:15px !important; padding:4px 8px 4px 32px !important; margin-top:8px; }
+  #chips .chip:nth-child(2) { transform:rotate(-1.5deg); }
+  .nut, .chip .nut, .rrow .ic .nut { background:var(--pic-coin) center / 100% 100% no-repeat !important; box-shadow:none !important; border-radius:50%; filter:drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+  .nut.button, .chip .nut.button, .rrow .ic .nut.button { background-image:var(--pic-button) !important; }
+  .nut.thread, .chip .nut.thread, .rrow .ic .nut.thread { background-image:var(--pic-thread) !important; border-radius:0; }
+  #chips .nut { width:30px; height:30px; margin-top:-15px; }
+  #purse { display:flex; justify-content:center; margin-top:12px; align-items:center; gap:6px; font:400 18px/1 var(--slab); color:var(--card); text-shadow:0 1px 0 #000, 0 2px 8px rgba(0,0,0,.95); }
+  #purse .nut { width:26px; height:26px; } #purse b { font-weight:400; margin-right:12px; } #purse b:last-child { margin-right:0; }
+  .pk-ring { position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:5px solid #fff4d6; animation:pkRing .55s cubic-bezier(.2,.7,.4,1) forwards; }
+  @keyframes pkRing { from { transform:scale(.3); opacity:1; } to { transform:scale(4); opacity:0; border-width:1px; } }
+  .pk-spark { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; background:#fff8e2; clip-path:polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation:pkSpark .6s cubic-bezier(.15,.8,.4,1) both; }
+  .pk-spark.button { background:#e04a36; } .pk-spark.thread { background:#4a9ade; }
+  @keyframes pkSpark { from { transform:none; opacity:1; } 70% { opacity:1; } to { transform:translate(var(--dx),var(--dy)) scale(0) rotate(90deg); opacity:0; } }
+  .pk-fly { position:absolute; z-index:9; width:32px; height:32px; background:center / 100% 100% no-repeat; will-change:transform; }
 </style>
 </head>
 <body data-edition="bday">
@@ -517,6 +534,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
 <div id="title">
   <div class="kicker">COUCH WORLD</div>
   <h1 class="logo2" aria-label="Couch World"><span class="l1"><i class="scr" data-n="3" style="--r:-7deg;--d:-.3s">C</i><i class="btn4" style="--r:4deg;--d:-1.1s">O</i><i class="mag" style="color:#e2574c;--r:-3deg;--d:-2s">U</i><i class="news" style="--r:6deg;--d:-.7s">C</i><i class="blk" style="--r:-5deg;--d:-1.6s">H</i></span><span class="l2"><i class="mag" style="color:#f2c14e;--r:5deg;--d:-.2s">W</i><i class="btn4 pink" style="--r:-6deg;--d:-1.4s">O</i><i class="scr" data-n="1" style="--r:4deg;--d:-2.3s">R</i><i class="news" style="--r:-4deg;--d:-.9s">L</i><i class="mag" style="color:#6fc3b6;--r:7deg;--d:-1.8s">D</i></span></h1>
+  <div id="purse" aria-label="Coins, buttons and thread"><span class="nut"></span><b data-k="coins">0</b><span class="nut button"></span><b data-k="button">0</b><span class="nut thread"></span><b data-k="thread">0</b></div>
 </div>
 
 <div id="menu">
@@ -544,7 +562,11 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
 <div id="hud" class="hidden">
   <button id="pauseBtn" aria-label="Pause">II</button>
   <div id="height">0</div>
-  <div class="chip"><span class="nut"></span><span id="hudBolts">0</span></div>
+  <div id="chips">
+    <div class="chip" id="chipCoins"><span class="nut"></span><span id="hudBolts">0</span></div>
+    <div class="chip" id="chipButton"><span class="nut button"></span><span>0</span></div>
+    <div class="chip" id="chipThread"><span class="nut thread"></span><span>0</span></div>
+  </div>
   <div id="boostPip"></div>
 </div>
 <div id="kick" class="hidden" aria-hidden="true"><svg viewBox="0 0 60 60"><circle class="bg" cx="30" cy="30" r="25"/><circle class="fg" cx="30" cy="30" r="25" transform="rotate(-90 30 30)"/>

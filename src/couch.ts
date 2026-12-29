@@ -2,6 +2,7 @@
 // Furniture to bounce on, lost things to find, and the dim, fabric-walled space down
 // between the cushions where something is not quite right.
 import * as THREE from 'three';
+import { buttonMesh } from './coins';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Platform, PType } from './world';
 
@@ -255,11 +256,7 @@ export const FINDS: FindDef[] = [
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.42, 10), m); shaft.rotation.z = Math.PI / 2; g.add(shaft);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), m); k.position.set(sx * 0.22, sy * 0.05, 0); g.add(k); }
     return g; } },
-  { id: 'button', name: 'Lost Button', minM: 0, weight: 6, worth: 3, text: 'Four holes. It came off something. Nobody can work out what.', make: () => {
-    const g = new THREE.Group(); const m = M(0x8a3a4a, { roughness: 0.3, clearcoat: 1 });
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 24), m); d.rotation.x = Math.PI / 2; g.add(d);
-    for (const [hx, hy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const h = new THREE.Mesh(new THREE.CircleGeometry(0.025, 8), darkHole); h.position.set(hx * 0.05, hy * 0.05, 0.027); g.add(h); }
-    return g; } },
+  { id: 'button', name: 'Lost Button', minM: 0, weight: 6, worth: 3, text: 'Four holes. It came off something. Nobody can work out what.', make: () => { const g = buttonMesh(); g.scale.setScalar(0.75); return g; } },
   { id: 'crayon', name: 'Purple Crayon', minM: 40, weight: 4, worth: 4, text: 'Worn down to a nub. Someone drew something with it, somewhere.', make: () => {
     const g = new THREE.Group(); const m = M(0x7a4ac8, { roughness: 0.55 });
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.36, 10), m); g.add(b);

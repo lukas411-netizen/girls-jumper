@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
 import { makeThing, updateThing, Look, makeComb, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
-import { coinMesh, CoinValue } from './coins';
+import { coinMesh, CoinValue, buttonMesh, spoolMesh, Good } from './coins';
 
 export type PType = 'normal' | 'moving' | 'crumble' | 'spring' | 'star' | 'boostgap' | 'popcorn' | 'fork' | 'spoon' | 'bunny';
 
@@ -29,7 +29,7 @@ export interface Platform {
 }
 
 // "bolt" is the old name for the coin; it is a penny now.
-export interface Bolt { x: number; y: number; m: THREE.Object3D; alive: boolean; t: number; vx?: number; vy?: number; v: CoinValue }
+export interface Bolt { x: number; y: number; m: THREE.Object3D; alive: boolean; t: number; vx?: number; vy?: number; v: CoinValue; good?: Good }   // good: a button or a spool of thread instead of a coin
 
 export type HazardKind = 'buzzer' | 'peeper' | 'moth' | 'snapper' | 'lantern' | 'brick' | 'crumb' | 'crayon' | 'sock' | 'lolly' | 'ball' | 'teeth';
 export interface Hazard {
@@ -191,6 +191,13 @@ export function makePenny(x: number, y: number, v: CoinValue = 1): Bolt {
   const g = coinMesh(v);
   g.position.set(x, y, 0);
   return { x, y, m: g, alive: true, t: Math.random() * 6, v };
+}
+
+/** a button or a spool of thread, picked up the same way as a coin */
+export function makeGood(good: Good, x: number, y: number): Bolt {
+  const g = good === 'button' ? buttonMesh() : spoolMesh();
+  g.position.set(x, y, 0);
+  return { x, y, m: g, alive: true, t: Math.random() * 6, v: 1, good };
 }
 
 // ---------- hazard: the Buzzer, a spiky little drone ----------
@@ -492,6 +499,7 @@ export class Level {
     for (const k of this.keys) this.scene.remove(k.m);
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
     this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120;
+    this.sinceGood = { button: 0, thread: 0 }; this.nextGood = { button: 6, thread: 12 };
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
   }
 
@@ -556,6 +564,17 @@ export class Level {
     this.addBolt(x, y, val); this.claim(x, y, r);
     return true;
   }
+  // buttons and thread are paced, not left to luck, so every climb finds some: a button about every 50 m, thread about every 100 m
+  private sinceGood: Record<Good, number> = { button: 0, thread: 0 }; private nextGood: Record<Good, number> = { button: 6, thread: 12 };
+  private tryGood(x: number, y: number) {
+    for (const k of ['thread', 'button'] as const) {
+      if (this.sinceGood[k] < this.nextGood[k] || !this.free(x, y, 0.34)) continue;
+      const b = makeGood(k, x, y); this.bolts.push(b); this.scene.add(b.m); this.claim(x, y, 0.29);
+      this.sinceGood[k] = 0; this.nextGood[k] = k === 'button' ? 12 + this.rand() * 7 : 25 + this.rand() * 14;
+      return true;
+    }
+    return false;
+  }
   private nextThing(h: number) {
     if (!this.deck.length) {
       const ok = THINGS.filter(([, m]) => h >= m).map(([k]) => k);
@@ -580,7 +599,7 @@ export class Level {
       let look: Look | undefined, side = R() < 0.5 ? -1 : 1;
       let crumbleX2: number | null = null;
       const r = R();
-      this.sinceStar += gap; this.sinceThing += gap;
+      this.sinceStar += gap; this.sinceThing += gap; this.sinceGood.button += gap; this.sinceGood.thread += gap;
       // Jet Set Go's star seat comes round often. In Couch World it is the warm breath from below: rare, and giant.
       if (h > 60 && this.sinceStar > (this.weird ? 250 + R() * 100 : 130 + R() * 60)) { type = 'star'; this.sinceStar = 0; }
       else if (r < 0.07 + (h > 50 ? 0.05 : 0)) type = 'spring';
@@ -718,7 +737,8 @@ export class Level {
         const keyNow = this.wantKey && !this.keyOut && h * 2 >= KEY_M;
         if (!seatTaken && !look && (keyNow || this.sinceFind > 24 + R() * 16) && this.free(x, y + 1.1, 0.45, p)) {
           this.sinceFind = 0; seatTaken = true; if (keyNow) this.keyOut = true;
-          const skip = new Set([...this.have, ...this.placedSp]); if (this.wantKey || this.keyDone) skip.add('key');
+          const skip = new Set([...this.have, ...this.placedSp, 'button']);   // buttons are picked up like coins now
+          if (this.wantKey || this.keyDone) skip.add('key');
           const def = keyNow ? FINDS.find((f) => f.id === 'key')! : pickFind(h * 2, R, skip);
           if (SPECIAL.includes(def.id)) this.placedSp.add(def.id);
           const m = makeFindMesh(def); m.position.set(x, y + 1.1, 0.2);
@@ -738,6 +758,9 @@ export class Level {
         this.powers.push(pw); this.scene.add(pw.m);
         this.claim(x, y + 1.15, 0.42);
       }
+      if (this.weird && !seatTaken && this.tryGood(x, y + 1.1)) seatTaken = true;
+      // no free seat for a while: hang it in the open air beside this one instead, an easy lean away
+      else if (this.weird && !leap && (this.sinceGood.button > this.nextGood.button + 5 || this.sinceGood.thread > this.nextGood.thread + 5)) this.tryGood(THREE.MathUtils.clamp(x + (x > 0 ? -1 : 1) * (w / 2 + 0.8), -hw + 0.5, hw - 0.5), y + 1.7);
       if (!seatTaken && R() < 0.38) this.tryBolt(x, y + 1.05);
       // an arc of coins off to one side
       if (R() < 0.1) {
@@ -809,7 +832,7 @@ export class Level {
     }
     for (const b of this.bolts) {
       b.t += dt;
-      b.m.rotation.y = b.v === 1 ? b.t * 3.5 : Math.sin(b.t * 2.6) * 1.1;   // silver turns slowly from side to side, so the number is always readable
+      b.m.rotation.y = b.good === 'thread' ? b.t * 1.6 : b.v === 1 && !b.good ? b.t * 3.5 : Math.sin(b.t * 2.6) * 1.1;   // silver turns slowly from side to side, so the number is always readable
       if (b.vx !== undefined) { b.m.position.x = b.x; b.m.position.y = b.y; }
       else b.m.position.y = b.y + Math.sin(b.t * 3) * 0.06;
     }
