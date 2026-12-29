@@ -372,7 +372,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
     --slab:'Alfa Slab One','Rockwell',serif; --type:'Special Elite','Courier New',monospace; --mark:'Permanent Marker','Comic Sans MS',cursive; --toy:'Titan One','Arial Black',sans-serif;
     --lift:0 3px 0 rgba(0,0,0,.45), 0 8px 14px rgba(0,0,0,.4); }
   body { font-family:var(--type); }
-  .tapeb, #wallet, .chip, #home, #overHouse, #quit, #bookBack, #houseBtn, #bookBtn { background:var(--tapec) !important; color:var(--ink) !important; border:0 !important; outline:0 !important; border-radius:0 !important; box-shadow:0 2px 5px rgba(0,0,0,.45) !important;
+  .tapeb, #wallet, .chip, #home, #overHouse, #quit, #bookBack, #houseBtn, #bookBtn, #findsBtn { background:var(--tapec) !important; color:var(--ink) !important; border:0 !important; outline:0 !important; border-radius:0 !important; box-shadow:0 2px 5px rgba(0,0,0,.45) !important;
     font:400 16px/1 var(--type) !important; letter-spacing:0 !important; padding:7px 11px 4px !important; text-shadow:none !important; height:auto !important; min-width:0 !important; min-height:0 !important; width:auto !important;
     clip-path:polygon(0 0,98% 0,100% 30%,98% 60%,100% 100%,2% 100%,0 70%,2% 35%); backdrop-filter:none !important; }
   /* ---- title: mismatched letters ---- */
@@ -394,7 +394,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   /* ---- start screen ---- */
   #menu { gap:14px; padding:0 22px; bottom:calc(var(--safe-bot) + 20px); }
   #corner { position:fixed; left:calc(12px + var(--safe-l)); top:calc(var(--safe-top) + 12px); display:flex; gap:10px; align-items:center; animation-delay:.3s !important; }
-  #corner svg { display:none; } #bookBtn::before { content:'Book '; } #houseBtn::before { content:'House'; }
+  #corner svg { display:none; } #bookBtn::before { content:'Book '; } #findsBtn::before { content:'Finds '; } #findsBtn { display:block; transform:rotate(2deg); } #findsBtn b { font:inherit; } #houseBtn::before { content:'House'; }
   #bookBtn { display:block; transform:rotate(-3deg); position:relative; } #bookBtn b { font:inherit; } #houseBtn { transform:rotate(2deg); }
   #bookBtn .dot { position:absolute; top:-9px; right:-9px; min-width:20px; height:20px; border-radius:50%; background:var(--red); color:#fff; border:0; font:400 12px/20px var(--slab); text-align:center; padding:0 4px; }
   #soundBtn { all:unset; cursor:pointer; width:44px; height:44px; border-radius:50%; background:repeating-conic-gradient(#a9a39a 0 9deg,#7d776f 9deg 18deg); box-shadow:0 3px 0 rgba(0,0,0,.45); display:grid; place-items:center; position:relative; }
@@ -527,6 +527,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   <div id="corner">
     <button id="houseBtn" class="cbtn hidden" aria-label="Back to the house"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M6 10v9h12v-9"/></svg></button>
     <button id="bookBtn" class="cbtn wide" aria-label="The Book of Weird Things"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.6-5-2-8-1.500v13c3-.5 6-.1 8 1.500 2-1.600 5-2 8-1.500v-13c-3-.5-6-.1-8 1.500z"/><path d="M12 6v13"/></svg><b><span id="bookBtnN">0</span>/<span id="bookBtnT">21</span></b><span id="bookNew" class="dot hidden"></span></button>
+    <button id="findsBtn" class="cbtn" aria-label="Your finds"><b><span id="findsN">0</span>/<span id="findsT">13</span></b></button>
     <button id="soundBtn" class="cbtn" aria-label="Sound">
       <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="white"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg>
     </button>
@@ -590,7 +591,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
 
 <div id="book" class="hidden">
   <div class="panel">
-    <div class="top"><button id="bookBack" class="pill">Back</button><h3>Book of Weird Things</h3><span id="bookCount"></span></div>
+    <div class="top"><button id="bookBack" class="pill">Back</button><h3 id="bookTitle">Book of Weird Things</h3><span id="bookCount"></span></div>
     <div id="bookGrid"></div>
   </div>
 </div>

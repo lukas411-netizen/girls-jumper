@@ -7,7 +7,7 @@ import { makePeeper, makeMoth, makeLantern, makeSnapper, Hazard, Platform } from
 import { makeBrickMan, makeCrumb, makeCrayon } from './lost';
 import { wisp, door, stairs, whale } from './weird';
 import { seamEye, lostPencil } from './couch';
-import { FINDS, dustClump } from './couch';
+import { FINDS, SPECIAL, dustClump } from './couch';
 import { makeThing, bunnyMesh, forkPic, makeComb, carKeys, homeThing, makeSockWorm, makeLolly, makeBall, makeTeeth } from './stuff';
 import { overdueBook } from './weird';
 import { K } from './save';
@@ -96,6 +96,10 @@ export class Book {
     this.save();
   }
 
+  /** how many different lost things have been found, out of how many */
+  get findsFound() { return FINDS.filter((f) => this.has(f.id)).length; }
+  get findsTotal() { return FINDS.length; }
+
   // render each entry's model once into a little picture
   private renderPics() {
     if (Object.keys(this.pics).length) return;
@@ -125,6 +129,21 @@ export class Book {
       sc.remove(obj);
     }
     pm.dispose(); r.dispose(); r.forceContextLoss();
+  }
+
+  /** the Finds box: every lost thing she has picked up, and how many of each (the Book's own save keeps the count) */
+  buildFinds(grid: HTMLElement, count: HTMLElement) {
+    try { this.renderPics(); } catch (err) { console.warn('find pictures failed', err); }
+    grid.innerHTML = '';
+    for (const f of FINDS) {
+      const got = this.log[f.id], one = SPECIAL.includes(f.id);
+      const card = document.createElement('div');
+      card.className = 'page' + (got ? '' : ' locked') + (one ? ' rare' : '');
+      const img = this.pics[f.id] ? `<img src="${this.pics[f.id]}" alt="">` : '<div class="noimg"></div>';
+      card.innerHTML = `${img}<b>${got ? f.name : '???'}</b><small>${got ? (one ? 'One of a kind' : `x${got.seen}`) : f.minM ? `Above ${f.minM} m` : 'Not found yet'}</small>`;
+      grid.appendChild(card);
+    }
+    count.textContent = `${this.findsFound} / ${FINDS.length}`;
   }
 
   /** a little picture of one entry (rendered once, then kept) */
