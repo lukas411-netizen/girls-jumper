@@ -11,7 +11,8 @@ import { IntroPlayer, introSeen, markIntroSeen } from './intro';
 import { COUCH_INTRO, couchIntro, makeCouchIntro } from './intro_couch';
 import { TOP_M, TOP_Y, makeTopDoor } from './topdoor';
 import { FT, comma, feet, ftFrom, ftText } from './feet';
-import { Weather } from './weather';
+import { PLAN, Weather } from './weather';
+import { snowSample } from './snow';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -52,6 +53,8 @@ const POP = 18.6;        // a popcorn kernel going off under her
 const FLING = 24.5;      // the spoon catapult (apex about 9.4 up)
 const COMB_RUN = 9;      // how fast she runs up the comb's teeth
 const STEER_MAX = 10;
+/** snow: how much of her grip on the steering (10) the deepest snow takes, until her next landing */
+const ICE = 6.2;
 /** degrees of lean past the 2 degree rest zone that give full speed sideways. Was 14 (16 degrees in all); playthrough round 1 made it 8
  *  (about 10 degrees), because Keira, used to Doodle Jump, found side to side too slow on the phone */
 const TILT_FULL = 8;
@@ -211,6 +214,7 @@ let landT = 9, landTop = 0, landD = 0;   // a beat of contact with the cushion b
 let pound = false;          // George's ground pound is underway
 // Held for a moment by one of the lost things: sitting in the spoon's bowl before it flings, or running up the comb.
 let hold: null | { kind: 'spoon'; t: number; p: Platform } | { kind: 'comb'; t: number; c: Comb; n: number } = null;
+let slip = 0;               // how snowy the seat she last bounced off was, 0 to 1
 let justLanded = false;     // she touched down this very step
 let gum = false, stuck = 0; // the fuzzy lollipop: a weak next bounce, and slow feet for a moment
 let chan = 4;               // what the old remote is showing
@@ -280,7 +284,23 @@ function kickHit(h: Hazard) {
 }
 function heroIdx() { return kids.indexOf(bob as Buddy); }
 const level = new Level(scene, () => playHalfW);
-const weather = new Weather(scene, audio);
+const weather = new Weather(scene, audio, struck);
+/** lightning has come down at x. Caught in it she is knocked back like any bump: it never ends a climb by itself */
+function struck(x: number, half: number) {
+  shake = Math.max(shake, 0.3); vibrate(40);
+  if (state !== 'play' || B.hurt > 0 || B.rush > 0 || hold || Math.abs(B.x - x) > half) return;
+  B.hurt = 1.2; B.vy = Math.min(B.vy, -4); pound = false; perfectStreak = 0; lastHurt = { kind: 'lightning', rare: '', t: time };
+  if (combo > 0) pop('COMBO LOST', 'zzz', toScreen(B.x, B.y + 2.4)); combo = 0; comboT = 0;
+  audio.crumble(); vibrate(100); pop('ZAP!', 'boing');
+  particles.emit(B.x, B.y + 0.7, 0.2, 22, { color: [0xffffff, 0xb9c0ff, 0x8f8cff], speed: 6, size: 0.08, life: 0.5 });
+}
+// ---- test climbs (Luke, 2026-12-29: "test things at the point they happen without having to climb that high"). Only where the
+// page asks for them: the test link does (tools/test-link/make.mjs), and so does ?test. They start just below a kind of
+// weather and nothing about them is kept: no best climb, coins, buttons, thread, finds or Book pages.
+const TESTING = params.has('test') || !!(window as any).COUCH_TEST;
+let testFt = 0;   // where the test climb started, in feet. 0: a real climb
+function pretend(on: boolean) { purse.pretend(on); book.pretend(on); }
+function endTest() { if (!testFt) return; testFt = 0; pretend(false); runFinds = []; }
 level.weird = BDAY;
 // The Eye in the Seam is Harold the Finder, looking for something very small. His lamp sweeps the climb
 // now and then. He thinks anything he finds down here is lost, and he sends lost things back down.
@@ -498,6 +518,7 @@ function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not s
 
 // ---------------------------------------------------------------- run control
 function toTitle() {
+  endTest();
   state = 'title';
   keySync(); topReady(); level.reset(1.2);
   particles.clear();
@@ -576,7 +597,7 @@ function enableTilt() {
 }
 let tiltAsked = false;
 
-function play(who?: number, daily?: boolean) {
+function play(who?: number, daily?: boolean, from = state === 'over' ? testFt : 0) {
   if (daily !== undefined) dailyRun = daily;
   if (BDAY) {
     if (who === undefined) who = kids.indexOf(bob as Buddy);
@@ -591,6 +612,7 @@ function play(who?: number, daily?: boolean) {
   audio.setIntensity(1);
   audio.click();
   if (state === 'over') { toTitle(); if (BDAY) for (const k of kids) k.root.visible = k === bob; }   // the start screen shows both girls; the climb only hers
+  testFt = from; if (from) pretend(true);
   state = 'launch';
   launchT = 0;
   tiltRecenter();
@@ -607,13 +629,21 @@ function play(who?: number, daily?: boolean) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`Daily tower: ${c.streak} day streak!`), 900); }
-  weather.reset(); keySync(); level.reset(1.2); tapeMarks();
+  weather.reset(); slip = 0; keySync(); level.reset(1.2); tapeMarks();
+  if (from) startAt(from / FT / METERS);
   level.fill(camY + 30);
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
   ui.hint.textContent = BDAY ? (tilt.active || matchMedia('(pointer: coarse)').matches ? `Tilt to steer · Tap to ${moveWord()}` : `Arrows to steer · Space to ${moveWord()}`) : tilt.active ? 'Tilt to steer · Tap to fire your rocket boots' : (matchMedia('(pointer: coarse)').matches ? 'Tilt or drag to steer · Tap to fire your rocket boots' : 'Arrows to steer · Space to fire your rocket boots');
-  let runs = 0; try { runs = Number(localStorage.getItem(K('ung_runs')) || 0); localStorage.setItem(K('ung_runs'), String(runs + 1)); } catch { /* storage blocked */ }
+  let runs = 0; try { runs = Number(localStorage.getItem(K('ung_runs')) || 0); if (!from) localStorage.setItem(K('ung_runs'), String(runs + 1)); } catch { /* storage blocked */ }
   show(ui.hint, save.best < 40 || (BDAY && runs < 4));
+}
+
+/** a test climb begins up there: already in play, over a wide seat */
+function startAt(y: number) {
+  launchT = 1; camBlend = 1; camY = y; camTargetY = y + 2.6; startCloud.visible = false;
+  B.x = 0; B.y = maxY = y; nextMilestone = (Math.floor(y * METERS * FT / 250) + 1) * 250;
+  level.reset(y); level.add('normal', 0, y - 0.6, 2.6);
 }
 
 function boost() {
@@ -854,6 +884,10 @@ function land(p: Platform) {
   B.y = top;
   B.vy = BOUNCE;
   justLanded = true;
+  if (BDAY) {
+    slip = weather.land(p);
+    if (slip > 0.15) { audio.snowStep(); particles.emit(B.x, top + 0.1, 0.2, Math.round(6 + 12 * slip), { color: [0xffffff, 0xdfeaff], speed: 2.6, up: 1.6, size: 0.1, life: 0.55, spread: 1.4 }); }
+  }
   refill(); setTeamUi();
   p.bounce = 1;
   // a kernel that popped, a leap that was missed: the second plain bounce in a row with nothing in reach puffs up a way on
@@ -1001,13 +1035,15 @@ function countUp(el: HTMLElement, to: number, fmt: (n: number) => string, delay:
 }
 const ftGap = (to: number, from: number) => comma(feet(to) - feet(from)) + ' ft';
 function showRecap(score: number, isBest: boolean, prevBest: number) {
+  if (testFt) isBest = false;
   const recap = $('recap'); recap.classList.remove('skip'); recap.scrollTop = 0;
   recap.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) recap.classList.add('skip'); };
   const zone = zoneOf(score), nz = nextZone(score);
   $('overTitle').textContent = isBest ? 'Your highest climb yet!' : score >= prevBest * 0.8 && score > 30 ? 'So close to your best' : score < 20 ? 'Oof. Shake it off' : 'Nice climb';
+  if (testFt) $('overTitle').textContent = 'Test climb';
   show(ui.newBest, isBest);
   countUp(ui.overScore, feet(score), (n) => comma(n) + ' ft', 300);
-  ui.overBest.textContent = ftText(Math.max(prevBest, score));
+  ui.overBest.textContent = ftText(testFt ? save.best : Math.max(prevBest, score));
   drawLadder($('overLadder'), prevBest, score);
   const firstTime = isBest && zone.m > 0 && prevBest < zone.m;
   $('overZone').innerHTML = firstTime ? `You made it to <b>${zone.name}</b> for the first time!` : `You climbed to <b>${zone.name}</b>.`;
@@ -1041,6 +1077,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   nx.innerHTML = !isBest && prevBest - score > 0 && prevBest - score <= 60 ? `Next: just <b>${feet(prevBest) - feet(score) + 1} ft</b> more beats your best.`
     : nz?.m === TOP_M && topKnown() ? `Next: <b>the little door</b> is ${ftGap(TOP_M, score)} higher.`
     : nz ? `Next: <b>${nz.name}</b> is ${ftGap(nz.m, score)} higher.` : 'Next: see how far past the light you can get.';
+  if (testFt) nx.textContent = 'Just a test: nothing from it is kept.';
 }
 
 function gameOver() {
@@ -1055,10 +1092,11 @@ function gameOver() {
   setTimeout(() => { if (state === 'over') { show(ui.over, true); show(ui.hud, false); show($('wallet'), !BDAY); setWallet(); } }, 900);
 }
 /** a climb that started at the house couch sends its pennies home as money (Luke 2026-12-27). The house counts them and keeps the daily limit. */
-function penniesHome() { if (BDAY && FROM_HOUSE) { sendPennies(runBolts - sentBolts); sentBolts = runBolts; } }
+function penniesHome() { if (!testFt && BDAY && FROM_HOUSE) { sendPennies(runBolts - sentBolts); sentBolts = runBolts; } }
 /** the run is over, by a fall or (`out`) by the door at the top: keep what counts, and leave the house a note */
 function recordRun(out = false) {
   const score = Math.floor(maxY * METERS * FT) / FT;   // whole feet, the number on the tape
+  if (testFt) return showRecap(score, false, save.best);
   const isBest = score > save.best, bestBefore = save.best;
   // the house may have spent pennies since this page loaded: re-read the wallet first
   const fresh = loadSave();
@@ -1278,6 +1316,11 @@ if (BDAY) {
   $('bookBtn').onclick = () => { audio.unlock(); audio.click(); settings(false); $('bookTitle').textContent = 'Book of Weird Things'; book.build($('bookGrid'), $('bookCount'), tip); show(bookEl, true); show(ui.menu, false); try { localStorage.setItem(K('ung_book_seen'), String(book.found)); } catch { /* storage blocked */ } setHome(); };
   $('findsBtn').onclick = () => { audio.unlock(); audio.click(); settings(false); $('bookTitle').textContent = 'Finds'; book.buildFinds($('bookGrid'), $('bookCount')); $('bookGrid').scrollTop = 0; show(bookEl, true); show(ui.menu, false); };
   $('setBtn').onclick = () => { audio.unlock(); audio.click(); settings(true); };
+  if (TESTING) {
+    const row = document.createElement('div'); row.id = 'testRow'; row.innerHTML = '<small>Test: start at</small>';
+    for (const [kind, ft] of PLAN) { const b = document.createElement('button'); b.textContent = kind; b.dataset.k = kind; b.onclick = () => { settings(false); play(heroSel, false, ft - 80); }; row.append(b); }
+    $('setBack').before(row);
+  }
   $('setBack').onclick = () => { audio.click(); settings(false); };
   $('settings').onclick = (e) => { if (e.target === e.currentTarget) settings(false); };   // a tap beside the card closes it too
   $('bookBack').onclick = () => { audio.click(); show(bookEl, false); show(ui.menu, true); };
@@ -1448,7 +1491,7 @@ function collectPower(p: Power) {
 // The comb (a ladder) and Grandpa's car keys (not yet).
 function lostThings() {
   if (!hold && B.rush <= 0 && B.hurt <= 0 && B.vy < 12) for (const c of level.combs) {
-    if (Math.abs(B.x - c.x) < 0.62 && B.y > c.y - 0.5 && B.y < c.y + c.h - 0.6) { hold = { kind: 'comb', t: 0, c, n: -99 }; show(ui.hint, false); gum = false; pound = false; meet('comb'); bob.play('jump', 0.08); break; }
+    if (Math.abs(B.x - c.x) < 0.62 && B.y > c.y - 0.5 && B.y < c.y + c.h - 0.6) { hold = { kind: 'comb', t: 0, c, n: -99 }; slip = 0; show(ui.hint, false); gum = false; pound = false; meet('comb'); bob.play('jump', 0.08); break; }
   }
   for (const k of level.keys) {
     if (!k.alive) continue;
@@ -1573,10 +1616,10 @@ function step(dt: number) {
         B.vx = THREE.MathUtils.clamp(B.dragDX / dt, -STEER_MAX, STEER_MAX) * 0.5 + B.vx * 0.5;
         B.dragDX = 0;
       } else {
-        B.vx += (want * STEER_MAX - B.vx) * Math.min(1, dt * 10);
+        B.vx += (want * STEER_MAX - B.vx) * Math.min(1, dt * (10 - ICE * slip));   // off a snowy seat she is slow to turn and slow to stop
         B.x += B.vx * dt;
       }
-      if (BDAY) B.x += weather.update(dt, { m: maxY * METERS, camY, halfH, halfW: halfH * camera.aspect, on: true, held: !!hold || B.rush > 0 });
+      if (BDAY) B.x += weather.update(dt, { m: maxY * METERS, camY, halfH, halfW: halfH * camera.aspect, on: true, held: !!hold || B.rush > 0, x: B.x, reach: playHalfW, inset: Math.max(0, 210 / window.innerHeight * halfH - 2), seats: level.platforms });
       // wrap-around: out one side, in the other
       if (B.x > wrapW) { B.x -= wrapW * 2; wrapFx(); }
       else if (B.x < -wrapW) { B.x += wrapW * 2; wrapFx(); }
@@ -1655,7 +1698,7 @@ function step(dt: number) {
     camTargetY = Math.max(camTargetY, B.y + 2.6);
   }
 
-  if (BDAY && state !== 'play') weather.update(dt, { m: 0, camY, halfH, halfW: halfH * camera.aspect, on: false, held: true });   // it dies down when the climb stops
+  if (BDAY && state !== 'play') weather.update(dt, { m: 0, camY, halfH, halfW: halfH * camera.aspect, on: false, held: true, x: B.x, reach: playHalfW, inset: Math.max(0, 210 / window.innerHeight * halfH - 2), seats: level.platforms });   // it dies down when the climb stops
   if (state === 'top') topStep(dt);
   topDoor?.update(time);
   if (state === 'dive') {
@@ -1984,6 +2027,7 @@ function warm() {
     for (const v of [1, 10, 25] as const) add(makePenny(0, 0, v).m);
     add(makeGood('button', 0, 0).m); add(makeGood('thread', 0, 0).m); add(makeBrickMan(seat).m);
     add(makeComb(0, 0, 4.3, 1).m); add(makeKeys(0, 0).m); add(makePower('magnet', 0, 0, undefined, true).m); add(makePower('home', 0, 0, 'kite').m);
+    add(snowSample());
     renderer.compile(kit, camera, scene);
   } catch (e) { console.warn('warm-up skipped', e); }
 }
@@ -2035,5 +2079,5 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE || (!autopilot && !introSeen(COUCH_INTRO.id)))) startIntro();
-  (window as any).__game = { scenery, weather, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
+  (window as any).__game = { scenery, weather, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get slip() { return slip; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
 })();

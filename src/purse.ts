@@ -9,9 +9,11 @@ function read(): Record<Kind, number> {
   let s: any = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* storage blocked */ }
   return { coins: num(s?.coins), button: num(s?.button), thread: num(s?.thread) };
 }
-let now = read();
+let now = read(), kept: Record<Kind, number> | null = null;
+/** a test climb: what is picked up counts on the screen and is forgotten afterwards */
+export function pretend(on: boolean) { if (on) kept ??= { ...now }; else if (kept) { now = kept; kept = null; } }
 export const have = () => now;
 export function add(k: Kind, n: number) {
-  now[k] += num(n);
+  now[k] += num(n); if (kept) return;
   try { localStorage.setItem(KEY, JSON.stringify(now)); } catch { /* storage blocked: it still counts until the page closes */ }
 }

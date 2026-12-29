@@ -68,7 +68,10 @@ export class Book {
     try { this.log = JSON.parse(localStorage.getItem(K('ung_book')) || '{}'); } catch { this.log = {}; }
     this.forHouse();
   }
-  private save() { try { localStorage.setItem(K('ung_book'), JSON.stringify(this.log)); } catch { /* storage blocked */ } this.forHouse(); }
+  private kept: string | null = null;
+  /** a test climb: nothing met or found is kept */
+  pretend(on: boolean) { if (on) this.kept ??= JSON.stringify(this.log); else if (this.kept) { this.log = JSON.parse(this.kept); this.kept = null; } }
+  private save() { if (this.kept) return; try { localStorage.setItem(K('ung_book'), JSON.stringify(this.log)); } catch { /* storage blocked */ } this.forHouse(); }
   /** Ship round 6c (S14): the house notebook can read the Book too. It has none of these models or words, so the pages
    *  found so far are left for it as plain words (name, text, kind, seen, stomped) next to the book's own save. */
   private forHouse() {

@@ -534,6 +534,11 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   #settings #soundBtn { width:auto; height:48px; display:flex; align-items:center; justify-content:center; gap:12px; background:none; box-shadow:none; border-radius:0; font:400 18px var(--type); color:var(--ink); }
   #settings #soundBtn::before { content:none; } #settings #soundBtn svg { box-sizing:border-box; width:44px; height:44px; padding:12px; border-radius:50%; background:var(--red); box-shadow:0 3px 0 rgba(0,0,0,.35); }
   #settings #soundBtn.off svg { background:#7d776f; }
+  /* the test link only: start a climb just below each kind of weather (main.ts TESTING) */
+  #testRow { display:grid; grid-template-columns:1fr 1fr; gap:8px; border-top:1.5px dashed var(--ink); padding-top:10px; }
+  #testRow small { grid-column:1/-1; font:400 14px var(--type); }
+  #testRow button { all:unset; cursor:pointer; box-sizing:border-box; height:44px; text-align:center; background:var(--tealb); color:#fff; border-radius:3px; box-shadow:0 3px 0 rgba(0,0,0,.3); font:400 16px/46px var(--slab); text-transform:capitalize; }
+  #testRow button:focus-visible { outline:3px solid var(--tick); outline-offset:2px; }
   #setBack { display:grid !important; place-items:center; text-align:center; background:var(--tick) !important; color:var(--tickink) !important; border:0 !important; border-radius:3px !important; height:50px; padding:0 !important; box-shadow:0 3px 0 rgba(0,0,0,.3) !important; font:400 20px var(--slab) !important; text-shadow:none !important; }
   /* the end ticket: AGAIN and home always stay on the screen; on a short one the ticket gives way and scrolls */
   #over { display:flex; }
@@ -554,7 +559,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
     .goods { gap:3px; } .goods .nut { width:20px; height:20px; } .goods > span { column-gap:3px; } .goods b { font-size:13px; } .goods small { font-size:9.5px; }
     .rc-btns .gobtn { height:46px; font:400 22px/46px var(--slab) !important; } .rc-btns .gobtn::after { height:46px; }
   }
-  @media (max-height: 480px) and (min-aspect-ratio: 56/100) { #menu { zoom:.66; } #menu #climb { display:none; } }
+  @media (max-height: 480px) and (min-aspect-ratio: 56/100) { #settings .panel { zoom:.78; } #menu { zoom:.66; } #menu #climb { display:none; } }
   .pk-ring { position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:5px solid #fff4d6; animation:pkRing .55s cubic-bezier(.2,.7,.4,1) forwards; }
   @keyframes pkRing { from { transform:scale(.3); opacity:1; } to { transform:scale(4); opacity:0; border-width:1px; } }
   .pk-spark { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; background:#fff8e2; clip-path:polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation:pkSpark .6s cubic-bezier(.15,.8,.4,1) both; }

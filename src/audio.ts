@@ -228,6 +228,15 @@ export class Audio {
   gust() { this.swell(1.3, 0.3, 'bandpass', 300, 1500, 0, 0.7); this.swell(1.6, 0.26, 'bandpass', 1500, 380, 1, 0.35); }
   /** a second and a half of rain, soft at both ends so one runs into the next */
   rainfall(k = 1) { this.swell(1.5, 0.11 * k, 'highpass', 3800, 3400, 0, 0.5); this.swell(1.5, 0.07 * k, 'bandpass', 1400, 1100, 0, 0.5); }
+  /** thunder: near, a crack and a long roll; far, only the roll */
+  thunder(near: boolean) {
+    if (near) { this.hiss(0.12, 0.5, 2600, 800, 0, 0.6, 'highpass'); this.tone('sine', 72, 34, 1.5, 0.4, 0.04); }
+    this.swell(near ? 2.2 : 2.6, near ? 0.5 : 0.24, 'lowpass', near ? 420 : 190, 55, near ? 0.04 : 0, near ? 0.05 : 0.6); this.swell(1.6, near ? 0.22 : 0.14, 'lowpass', 200, 60, 1.1, 0.4);
+  }
+  /** the air before a strike: a thin rising hum */
+  brew() { this.tone('sine', 170, 520, 1.35, 0.12); this.tone('triangle', 342, 1040, 1.35, 0.05); this.swell(1.35, 0.07, 'highpass', 3000, 6500, 0, 1.1); }
+  /** feet into snow: two soft crunches */
+  snowStep() { this.hiss(0.09, 0.4, 1500, 700, 0, 0.8); this.hiss(0.12, 0.3, 2300, 900, 0.05, 0.9); }
   private swell(dur: number, vol: number, type: BiquadFilterType, f0: number, f1: number, when: number, attack: number) {
     const ctx = this.ctx; if (!ctx || vol < 0.001) return;
     const t = ctx.currentTime + when, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
