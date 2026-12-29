@@ -10,6 +10,8 @@ import { applyLook, meetBodies } from './look';
 import { IntroPlayer, introSeen, markIntroSeen } from './intro';
 import { COUCH_INTRO, couchIntro, makeCouchIntro } from './intro_couch';
 import { TOP_M, TOP_Y, makeTopDoor } from './topdoor';
+import { FT, comma, feet, ftFrom, ftText } from './feet';
+import { Weather } from './weather';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -59,7 +61,7 @@ const MAGNET_TIME = 8;
 const RUSH_TIME = 2.6;  // being carried: a rocket in Jet Set Go, a lost thing going home in Couch World
 const RUSH_SPEED = 20;
 const HOME_TIME = 1.6;  // how long a lost thing going home carries her (about 64 m)
-const METERS = 2;        // world units → displayed metres
+const METERS = 2;        // world units → metres (shown as feet: feet.ts)
 
 // ---------------------------------------------------------------- renderer & scene
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -278,6 +280,7 @@ function kickHit(h: Hazard) {
 }
 function heroIdx() { return kids.indexOf(bob as Buddy); }
 const level = new Level(scene, () => playHalfW);
+const weather = new Weather(scene, audio);
 level.weird = BDAY;
 // The Eye in the Seam is Harold the Finder, looking for something very small. His lamp sweeps the climb
 // now and then. He thinks anything he finds down here is lost, and he sends lost things back down.
@@ -397,7 +400,7 @@ function tiltSample(deg: number) {
 function tiltRecenter() { tilt.calib = 0.5; tilt.sum = 0; tilt.n = 0; tilt.zero = tilt.gamma; }
 let camY = 0, camTargetY = 0, camBlend = 0, camBlendTarget = 0, shake = 0, fovKick = 0;
 let runGoods: Record<Good, number> = { button: 0, thread: 0 };   // buttons and thread picked up this climb
-let maxY = 0, runBolts = 0, sentBolts = 0, boltCombo = 0, boltComboT = 0, nextMilestone = 100;
+let maxY = 0, runBolts = 0, sentBolts = 0, boltCombo = 0, boltComboT = 0, nextMilestone = 250;
 let launchT = 0, diveT = 0, overT = 0;
 const dive = { x0: 0, y0: 0 };
 let halfH = 6, playHalfW = 2.6;
@@ -595,7 +598,7 @@ function play(who?: number, daily?: boolean) {
   ui.title.classList.add('out');
   show(ui.menu, false);
   show(ui.over, false);
-  maxY = 0; runBolts = 0; runGoods = { button: 0, thread: 0 }; sentBolts = 0; nextMilestone = 100; perfectStreak = 0;
+  maxY = 0; runBolts = 0; runGoods = { button: 0, thread: 0 }; sentBolts = 0; nextMilestone = 250; perfectStreak = 0;
   gotClear(); runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 };
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; kickCD = 0; kickT = 0;
   hold = null; gum = false; stuck = 0; strand = 0; edgeT = 9; chan = 4; met = new Set(); stopRide();
@@ -604,7 +607,7 @@ function play(who?: number, daily?: boolean) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`Daily tower: ${c.streak} day streak!`), 900); }
-  keySync(); level.reset(1.2); tapeMarks();
+  weather.reset(); keySync(); level.reset(1.2); tapeMarks();
   level.fill(camY + 30);
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
@@ -846,6 +849,7 @@ function safeSeat(vy: number) {
 }
 
 function land(p: Platform) {
+  if (BDAY) show(ui.hint, false);   // she has landed on a seat, so she knows how (Luke 2026-12-29)
   const top = p.y + PLAT_H / 2;
   B.y = top;
   B.vy = BOUNCE;
@@ -995,14 +999,15 @@ function countUp(el: HTMLElement, to: number, fmt: (n: number) => string, delay:
   };
   requestAnimationFrame(tick);
 }
+const ftGap = (to: number, from: number) => comma(feet(to) - feet(from)) + ' ft';
 function showRecap(score: number, isBest: boolean, prevBest: number) {
   const recap = $('recap'); recap.classList.remove('skip'); recap.scrollTop = 0;
   recap.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) recap.classList.add('skip'); };
   const zone = zoneOf(score), nz = nextZone(score);
   $('overTitle').textContent = isBest ? 'Your highest climb yet!' : score >= prevBest * 0.8 && score > 30 ? 'So close to your best' : score < 20 ? 'Oof. Shake it off' : 'Nice climb';
   show(ui.newBest, isBest);
-  countUp(ui.overScore, score, (n) => n + ' m', 300);
-  ui.overBest.textContent = Math.max(prevBest, score) + ' m';
+  countUp(ui.overScore, feet(score), (n) => comma(n) + ' ft', 300);
+  ui.overBest.textContent = ftText(Math.max(prevBest, score));
   drawLadder($('overLadder'), prevBest, score);
   const firstTime = isBest && zone.m > 0 && prevBest < zone.m;
   $('overZone').innerHTML = firstTime ? `You made it to <b>${zone.name}</b> for the first time!` : `You climbed to <b>${zone.name}</b>.`;
@@ -1031,11 +1036,11 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   if (BDAY && runNew.length) row(String(runNew.length), runNew.length === 1 ? book.name(runNew[0]) : `${runNew.length} new pages`, runNew.length === 1 ? 'A new page in your Book' : runNew.slice(0, 3).map((id) => book.name(id)).join(', ') + (runNew.length > 3 ? ' and more' : ''), 'Book of Weird Things');
   void pages;
   if (BDAY && bestCombo > 0) row('x' + (bestCombo + 1), `Close call combo x${bestCombo + 1}`, 'Skim past creatures to keep it going');
-  if (BDAY && dailyRun) { const f = finishDaily(score); row(String(streakNow()), `Daily tower: ${f.best} m today`, f.isBest && score > 0 ? 'Your best on today\'s tower' : `Day ${streakNow()} of your streak`); }
+  if (BDAY && dailyRun) { const f = finishDaily(score); row(String(streakNow()), `Daily tower: ${ftText(f.best)} today`, f.isBest && score > 0 ? 'Your best on today\'s tower' : `Day ${streakNow()} of your streak`); }
   const nx = $('overNext'); nx.style.setProperty('--i', String(i));
-  nx.innerHTML = !isBest && prevBest - score > 0 && prevBest - score <= 60 ? `Next: just <b>${prevBest - score + 1} m</b> more beats your best.`
-    : nz?.m === TOP_M && topKnown() ? `Next: <b>the little door</b> is ${TOP_M - score} m higher.`
-    : nz ? `Next: <b>${nz.name}</b> is ${nz.m - score} m higher.` : 'Next: see how far past the light you can get.';
+  nx.innerHTML = !isBest && prevBest - score > 0 && prevBest - score <= 60 ? `Next: just <b>${feet(prevBest) - feet(score) + 1} ft</b> more beats your best.`
+    : nz?.m === TOP_M && topKnown() ? `Next: <b>the little door</b> is ${ftGap(TOP_M, score)} higher.`
+    : nz ? `Next: <b>${nz.name}</b> is ${ftGap(nz.m, score)} higher.` : 'Next: see how far past the light you can get.';
 }
 
 function gameOver() {
@@ -1053,7 +1058,7 @@ function gameOver() {
 function penniesHome() { if (BDAY && FROM_HOUSE) { sendPennies(runBolts - sentBolts); sentBolts = runBolts; } }
 /** the run is over, by a fall or (`out`) by the door at the top: keep what counts, and leave the house a note */
 function recordRun(out = false) {
-  const score = Math.floor(maxY * METERS);
+  const score = Math.floor(maxY * METERS * FT) / FT;   // whole feet, the number on the tape
   const isBest = score > save.best, bestBefore = save.best;
   // the house may have spent pennies since this page loaded: re-read the wallet first
   const fresh = loadSave();
@@ -1066,7 +1071,7 @@ function recordRun(out = false) {
   // a note for the house, so the girls can talk about the run when they get home
   try {
     localStorage.setItem('couch.lastRun.v1', JSON.stringify({
-      at: Date.now(), hero: isMila() ? 'mila' : 'keira', metres: score, best: save.best, newBest: isBest && score > 0, zone: zoneOf(score).name,
+      at: Date.now(), hero: isMila() ? 'mila' : 'keira', metres: Math.floor(score), best: Math.floor(save.best), newBest: isBest && score > 0, zone: zoneOf(score).name,
       firstTimeInZone: isBest && zoneOf(score).m > 0 && prevBest < zoneOf(score).m, pennies: runBolts, finds: runFinds, newPages: runNew,
       bestCombo: bestCombo > 0 ? bestCombo + 1 : 0, cursed: runCurses, bitten: runBites, daily: !!dailyRun,
     }));
@@ -1255,9 +1260,9 @@ function setHome() {
   const best = save.best, nz = nextZone(best), lad = document.getElementById('homeLadder');
   if (!lad) return;
   drawLadder(lad, best);
-  $('climbBest').textContent = best > 0 ? `Best ${best} m` : '';
-  $('climbNext').innerHTML = best <= 0 ? `First stop: <b>${ZONES[1].name}</b>, ${ZONES[1].m} m up`
-    : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
+  $('climbBest').textContent = best > 0 ? `Best ${ftText(best)}` : '';
+  $('climbNext').innerHTML = best <= 0 ? `First stop: <b>${ZONES[1].name}</b>, ${ftText(ZONES[1].m)} up`
+    : nz ? `${ftGap(nz.m, best)} to <b>${nz.name}</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   const bar = document.getElementById('bookBar'); if (bar) bar.style.width = (book.found / BOOK_TOTAL * 100).toFixed(0) + '%';
   let seen = 0; try { seen = Number(localStorage.getItem(K('ung_book_seen')) || 0); } catch { /* storage blocked */ }
   for (const id of ['bookNew', 'setNew']) { const nb = document.getElementById(id); if (nb) { const n = book.found - seen; show(nb, n > 0); nb.textContent = String(n); } }
@@ -1443,7 +1448,7 @@ function collectPower(p: Power) {
 // The comb (a ladder) and Grandpa's car keys (not yet).
 function lostThings() {
   if (!hold && B.rush <= 0 && B.hurt <= 0 && B.vy < 12) for (const c of level.combs) {
-    if (Math.abs(B.x - c.x) < 0.62 && B.y > c.y - 0.5 && B.y < c.y + c.h - 0.6) { hold = { kind: 'comb', t: 0, c, n: -99 }; gum = false; pound = false; meet('comb'); bob.play('jump', 0.08); break; }
+    if (Math.abs(B.x - c.x) < 0.62 && B.y > c.y - 0.5 && B.y < c.y + c.h - 0.6) { hold = { kind: 'comb', t: 0, c, n: -99 }; show(ui.hint, false); gum = false; pound = false; meet('comb'); bob.play('jump', 0.08); break; }
   }
   for (const k of level.keys) {
     if (!k.alive) continue;
@@ -1571,6 +1576,7 @@ function step(dt: number) {
         B.vx += (want * STEER_MAX - B.vx) * Math.min(1, dt * 10);
         B.x += B.vx * dt;
       }
+      if (BDAY) B.x += weather.update(dt, { m: maxY * METERS, camY, halfH, halfW: halfH * camera.aspect, on: true, held: !!hold || B.rush > 0 });
       // wrap-around: out one side, in the other
       if (B.x > wrapW) { B.x -= wrapW * 2; wrapFx(); }
       else if (B.x < -wrapW) { B.x += wrapW * 2; wrapFx(); }
@@ -1629,8 +1635,8 @@ function step(dt: number) {
         particles.emit(f.x, f.y, 0, 18, { color: [0xffe0a0, 0xffffff, 0xc8b4ff], speed: 4, size: 0.09, life: 0.6 });
       }
       maxY = Math.max(maxY, B.y);
-      const m = Math.floor(maxY * METERS);
-      if (m >= nextMilestone) { audio.milestone(); pop(`${nextMilestone} m!`, 'milestone', { x: VW() / 2, y: window.innerHeight * 0.25 }); nextMilestone += 100; }
+      const m = maxY * METERS;
+      if (m * FT >= nextMilestone) { audio.milestone(); if (!ZONES.some((z) => feet(z.m) === nextMilestone)) pop(`${comma(nextMilestone)} ft!`, 'milestone', { x: VW() / 2, y: window.innerHeight * 0.25 }); nextMilestone += 250; }
       if (B.y < camY - halfH - 1.2) gameOver();
       else if (m >= TOP_M && level.cap < Infinity) startTop();
       // air pose
@@ -1649,6 +1655,7 @@ function step(dt: number) {
     camTargetY = Math.max(camTargetY, B.y + 2.6);
   }
 
+  if (BDAY && state !== 'play') weather.update(dt, { m: 0, camY, halfH, halfW: halfH * camera.aspect, on: false, held: true });   // it dies down when the climb stops
   if (state === 'top') topStep(dt);
   topDoor?.update(time);
   if (state === 'dive') {
@@ -1897,12 +1904,14 @@ function tapeUpdate() {
   if (key === upShown) return;
   upShown = key;
   nextEl.style.display = next ? '' : 'none';
-  if (next) { nextEl.innerHTML = `${next.pic}<span>${next.name} ${next.m}+</span>`; nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
+  // where there is no room beside the height, the name goes: the picture and the number say it
+  if (next) { nextEl.innerHTML = `${next.pic}<span><b>${next.name} </b>${ftFrom(next.m)}+</span>`; nextEl.classList.remove('flip', 'slim');
+    if (nextEl.offsetWidth + 14 > VW() / 2 - (next.m * FT > 900 ? 64 : 52)) nextEl.classList.add('slim'); nextEl.classList.add('flip'); }
 }
 
 function updateHud() {
   if (state === 'play' || state === 'dive') {
-    ui.height.textContent = String(Math.floor(maxY * METERS));
+    ui.height.textContent = comma(Math.floor(maxY * METERS * FT));
     tapeUpdate();
     if (BDAY) { const p = purse.have(); for (const k of purse.KINDS) { const el = chips[k].lastElementChild!, t = String(p[k] - inAir[k]); if (el.textContent !== t) el.textContent = t; } }
     else ui.hudBolts.textContent = String(runBolts);
@@ -2026,5 +2035,5 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE || (!autopilot && !introSeen(COUCH_INTRO.id)))) startIntro();
-  (window as any).__game = { scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
+  (window as any).__game = { scenery, weather, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
 })();

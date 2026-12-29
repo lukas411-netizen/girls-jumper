@@ -2,10 +2,11 @@
 // bottom of the lake, by the pier. It is here once the girls have found the little door from the lake side (house flag
 // topDoor). It is the same sill and the same low, padded door the house draws in src/deep.ts (doorLeaf and buildChute).
 import * as THREE from 'three';
+import { FT } from './feet';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-/** how high the climb goes, in the metres the girls see */
-export const TOP_M = 1100;
+/** how high the climb goes: 3,600 ft, kept in metres */
+export const TOP_M = 3600 / FT;
 /** y of the sill, in world units (two metres each) */
 export const TOP_Y = 554;
 
