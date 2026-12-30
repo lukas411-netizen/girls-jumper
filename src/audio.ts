@@ -235,6 +235,29 @@ export class Audio {
   }
   /** the air before a strike: a thin rising hum */
   brew() { this.tone('sine', 170, 520, 1.35, 0.12); this.tone('triangle', 342, 1040, 1.35, 0.05); this.swell(1.35, 0.07, 'highpass', 3000, 6500, 0, 1.1); }
+  /** a puff of warm air: it gathers, then breathes out */
+  warm() { this.swell(0.9, 0.1, 'lowpass', 160, 420, 0, 0.7); this.swell(1.9, 0.34, 'lowpass', 300, 1100, 0.7, 0.35); this.tone('sine', 98, 147, 1.6, 0.12, 0.75); }
+  /** a telly switched on in another room: a clunk, a thin whine, then people talking through the cushions */
+  tvOn() { this.tone('square', 130, 70, 0.07, 0.3); this.hiss(0.3, 0.25, 2600, 5200, 0.05, 0.8); this.tone('sine', 6200, 7400, 0.5, 0.025, 0.05); }
+  tvTalk() {
+    const v = Math.random() < 0.5 ? 118 : 196, n = 4 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) { const f = v * (0.9 + Math.random() * 0.35), w = i * (0.13 + Math.random() * 0.04); this.tone('triangle', f, f * (0.88 + Math.random() * 0.2), 0.12, 0.13, w); this.hiss(0.11, 0.12, 420 + Math.random() * 260, 380, w, 3); }
+    if (Math.random() < 0.3) this.swell(1.1, 0.1, 'bandpass', 700, 520, n * 0.15, 0.3);   // the audience laughs
+  }
+  /** wood and springs taking somebody's weight */
+  creak() { for (let i = 0; i < 6; i++) this.tone('sawtooth', 150 + i * 13 + Math.random() * 20, 120 + i * 12, 0.06, 0.07, i * 0.085); this.swell(0.8, 0.12, 'lowpass', 240, 120, 0, 0.5); }
+  /** and there they are */
+  whump() { this.tone('sine', 88, 30, 0.7, 0.9); this.hiss(0.35, 0.8, 520, 90, 0, 0.7, 'lowpass'); this.swell(1.7, 0.32, 'lowpass', 170, 50, 0.1, 0.1); [196, 247, 233, 294].forEach((f, i) => this.tone('triangle', f, f * 0.9, 0.5, 0.13, 0.08 + i * 0.07)); }
+  /** a lamp cutting out for a moment */
+  flick() { this.hiss(0.05, 0.4, 3200, 1600, 0, 2); this.tone('sawtooth', 120, 116, 0.2, 0.1, 0.02); this.hiss(0.04, 0.3, 3600, 2000, 0.2, 2); }
+  lightsOut() { this.tone('square', 95, 45, 0.12, 0.45); this.tone('sine', 240, 38, 1.4, 0.28, 0.02); }
+  /** a night light clicking on, and the room feeling better */
+  nightOn() { this.tone('square', 1500, 700, 0.03, 0.3); this.hiss(0.03, 0.3, 3000, 2000, 0, 2); [392, 494, 587].forEach((f, i) => this.bell(f, 0.12 + i * 0.16, 0.16, 1.1)); }
+  /** static building up in the stuffing: dry little ticks, closer and closer */
+  crackle() { for (let i = 0; i < 16; i++) this.hiss(0.014, 0.1 + i * 0.016, 3500 + Math.random() * 4000, 3000, 0.95 * Math.sqrt(i / 16) + Math.random() * 0.02, 3); }
+  spark() { this.hiss(0.09, 0.6, 5200, 1400, 0, 0.8); this.tone('sawtooth', 1900, 160, 0.13, 0.22); this.hiss(0.3, 0.2, 6500, 3000, 0.05, 1.5); }
+  /** something enormous, going by on the other side of the fabric */
+  shape() { this.swell(7, 0.3, 'lowpass', 90, 130, 0, 3); [[1.6, 62, 47, 2.6], [4.4, 52, 70, 2.4]].forEach(([w, a, b, d]) => { this.tone('sine', a * 2, b * 2, d, 0.3, w); this.tone('triangle', a, b, d, 0.3, w); this.tone('sine', a * 3.01, b * 3.01, d * 0.8, 0.07, w + 0.1); }); }
   /** feet into snow: two soft crunches */
   snowStep() { this.hiss(0.09, 0.4, 1500, 700, 0, 0.8); this.hiss(0.12, 0.3, 2300, 900, 0.05, 0.9); }
   private swell(dur: number, vol: number, type: BiquadFilterType, f0: number, f1: number, when: number, attack: number) {

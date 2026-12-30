@@ -4,6 +4,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
 import { makeThing, updateThing, Look, makeComb, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
+import { MEET, GHOST, HARDEST, SPOTS, fade, up } from './climb';
+import { halo } from './glow';
+import { makeStatic, updateStatic } from './static';
+import { FT } from './feet';
 import { coinMesh, CoinValue, buttonMesh, spoolMesh, Good } from './coins';
 
 export type PType = 'normal' | 'moving' | 'crumble' | 'spring' | 'star' | 'boostgap' | 'popcorn' | 'fork' | 'spoon' | 'bunny';
@@ -31,7 +35,7 @@ export interface Platform {
 // "bolt" is the old name for the coin; it is a penny now.
 export interface Bolt { x: number; y: number; m: THREE.Object3D; alive: boolean; t: number; vx?: number; vy?: number; v: CoinValue; good?: Good }   // good: a button or a spool of thread instead of a coin
 
-export type HazardKind = 'buzzer' | 'peeper' | 'moth' | 'snapper' | 'lantern' | 'brick' | 'crumb' | 'crayon' | 'sock' | 'lolly' | 'ball' | 'teeth';
+export type HazardKind = 'buzzer' | 'peeper' | 'moth' | 'snapper' | 'lantern' | 'brick' | 'crumb' | 'crayon' | 'sock' | 'lolly' | 'ball' | 'teeth' | 'static';
 export interface Hazard {
   kind: HazardKind; x: number; y: number; vx: number; m: THREE.Group; alive: boolean; t: number; range: [number, number];
   open?: boolean;          // snapper: jaws open = it bites, closed = safe to stomp
@@ -42,6 +46,7 @@ export interface Hazard {
   near?: boolean;          // already counted for a close call
   rare?: 'golden' | 'ghost';   // rare variants found high up
   lure?: boolean;          // lanternfish: its lure still has pennies to give
+  cue?: number;            // static: which part of its round was last heard
   seen?: boolean;          // logged in the Book of Weird Things
   fly?: number;            // kicked: sideways speed as it sails off
 }
@@ -459,8 +464,8 @@ export const MAX_STEP = 3.25;
 export const APEX = 3.75, CATCH = 1.6, MISS_BAND = 1.1;
 // the lost things that stand in for a seat now and then, and the height (world units) each first turns up at
 const THINGS: [string, number][] = [['fork', 5], ['remote', 9], ['spoon', 14], ['bunny', 20], ['comb', 27], ['tray', 36]];
-// creatures: [kind, how common, first height]
-const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth', 0.11, 0], ['crumb', 0.11, 0], ['crayon', 0.11, 0], ['brick', 0.1, 0], ['snapper', 0.11, 0], ['sock', 0.1, 0], ['lolly', 0.09, 0], ['ball', 0.09, 30], ['teeth', 0.08, 40], ['lantern', 0.08, 90]];
+// creatures: [kind, how common]. Where each first turns up is in climb.ts (MEET)
+const CREATURES: [HazardKind, number][] = [['peeper', 0.12], ['moth', 0.11], ['crumb', 0.11], ['crayon', 0.11], ['brick', 0.1], ['snapper', 0.11], ['sock', 0.1], ['lolly', 0.09], ['ball', 0.09], ['teeth', 0.08], ['lantern', 0.08], ['static', 0.16]];
 const RIDERS: HazardKind[] = ['snapper', 'brick', 'sock', 'lolly'];
 export class Level {
   platforms: Platform[] = [];
@@ -471,6 +476,10 @@ export class Level {
   combs: Comb[] = [];
   keys: Keys[] = [];
   sinceFind = 0;
+  /** creatures she has yet to meet this climb, lowest first */
+  private unmet: HazardKind[] = [];
+  /** and the Ghost Moth, which is a kind of moth */
+  private ghostDue = true;
   /** Bertram has asked for his brass key and it has not come home yet: it waits past KEY_M, every climb (main.ts sets this before each run) */
   wantKey = false;
   /** one-of-a-kind finds the house already has (main.ts specialSync): they do not turn up */
@@ -498,7 +507,7 @@ export class Level {
     for (const c of this.combs) this.scene.remove(c.m);
     for (const k of this.keys) this.scene.remove(k.m);
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
-    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120;
+    this.topY = startY; this.ghostDue = up(GHOST) >= startY; this.unmet = CREATURES.map((c) => c[0]).filter((k) => up(MEET[k]!) >= startY).sort((a, b) => MEET[a]! - MEET[b]!); this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120;
     this.sinceGood = { button: 0, thread: 0 }; this.nextGood = { button: 6, thread: 12 };
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
   }
@@ -591,8 +600,8 @@ export class Level {
     const R = this.rand;
     while (this.topY < toY) {
       const h = this.topY;
-      // difficulty: gentle for the first 40 m, then it builds to full by about 500 m
-      const d = THREE.MathUtils.clamp((h - 20) / 230, 0, 1);
+      // difficulty: gentle for the first 40 m, then it builds slowly to full (climb.ts HARDEST)
+      const d = THREE.MathUtils.clamp((h - 20) / (up(HARDEST) - 20), 0, 1);
       let gap = 1.6 + d * 1.0 + R() * 0.5;   // 3.1 at most: a normal bounce (3.75 high) always makes it
       let w = THREE.MathUtils.lerp(1.6, 1.1, d) + R() * 0.25;   // slim enough that three sit side by side with air between
       let type: PType = 'normal';
@@ -606,9 +615,12 @@ export class Level {
       else if (h > 30 && r < 0.13 + 0.16 * d) type = 'moving';
       else if (h > 60 && r < 0.2 + 0.31 * d) type = 'crumble';
 
+      // a new creature always turns up soon after its height: it waits a few seats for a plain one, then the seat is made plain for it
+      const ghostNow = this.weird && this.ghostDue && h >= up(GHOST), wait = ghostNow ? h - up(GHOST) : this.weird && this.unmet.length ? h - up(MEET[this.unmet[0]]!) : -1, due = wait >= 0, dark = h >= up(SPOTS.lights) && h < up(SPOTS.night);
+      if (wait > up(50) && type !== 'star') type = 'normal';
       // Now and then a lost thing stands in for the seat: a fork, a spoon, the old remote...
       let thing = '';
-      if (this.weird && type === 'normal' && h > 5 && this.sinceThing > 8 + R() * 6) { thing = this.nextThing(h); this.sinceThing = 0; }
+      if (this.weird && type === 'normal' && !due && h > 5 && this.sinceThing > 8 + R() * 6) { thing = this.nextThing(h); this.sinceThing = 0; }
       if (thing === 'comb') {
         // The comb is a ladder: touch it anywhere and she runs up the teeth. Its foot is within a normal bounce.
         const ch = 4.3, cx = THREE.MathUtils.clamp((R() * 2 - 1) * (hw - 1.1), -hw + 1.1, hw - 1.1), cy = Math.min(this.topY + gap, this.reachY + 2.9);
@@ -638,9 +650,10 @@ export class Level {
       // which creature, if any, comes with this piece. Flyers patrol a lane of their own in
       // the gap underneath it, so the gap is opened up to make room.
       let creature: '' | HazardKind = '';
-      if (h > 25 && type === 'normal' && !thing && R() < 0.16 + d * 0.16) {
+      if (type === 'normal' && !thing && due) creature = ghostNow ? 'moth' : this.unmet[0];
+      else if (h > (this.weird ? up(MEET.crumb!) : 25) && type === 'normal' && !thing && R() < 0.16 + d * 0.16) {
         if (this.weird) {
-          const ok = CREATURES.filter((c) => h >= c[2]); let k = R() * ok.reduce((s, c) => s + c[1], 0);
+          const ok = CREATURES.filter((c) => !this.unmet.includes(c[0])).map((c) => [c[0], c[1] * (dark && (c[0] === 'moth' || c[0] === 'lantern') ? 2 : fade(MEET[c[0]]!, h * 2 * FT))] as const); let k = R() * ok.reduce((s, c) => s + c[1], 0);
           for (const c of ok) { k -= c[1]; if (k <= 0) { creature = c[0]; break; } }
         } else creature = 'buzzer';
       }
@@ -712,13 +725,14 @@ export class Level {
             : creature === 'ball' ? makeBall(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
             : creature === 'teeth' ? makeTeeth(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
             : creature === 'peeper' ? makePeeper(THREE.MathUtils.clamp(x + 1.5, rr[0], rr[1]), fy, rr, h > 175 && R() < 0.12)
-            : makeMoth(0, fy, rr, h > 300 && R() < 0.2);
+            : creature === 'static' ? this.placeStatic(fy, hw)
+            : makeMoth(0, fy, rr, h > up(GHOST) && (ghostNow || R() < (dark ? 0.5 : 0.2)));
           this.bands.push(fy);
           // its lane is its own: clear any pennies already hanging there
           this.clearBolts((b) => Math.abs(b.y - fy) < 1.0);
           this.spots = this.spots.filter((s) => !(s.r < 0.3 && Math.abs(s.y - fy) < 1.0));
         }
-        if (hz) { this.hazards.push(hz); this.scene.add(hz.m); }
+        if (hz) { this.hazards.push(hz); this.scene.add(hz.m); if (hz.rare === 'ghost') { this.ghostDue = false; hz.m.add(halo('ghost')); } if (hz.kind === 'lantern') hz.parts!.lure.add(halo('lure')); this.unmet = this.unmet.filter((k) => k !== creature); }
       }
 
       // One thing per seat: a creature, a find, a power-up or a coin, never two.
@@ -783,6 +797,9 @@ export class Level {
       p.y = y;
     }
   }
+
+  /** two tufts with room to go round them on one side or the other */
+  private placeStatic(y: number, hw: number) { const half = Math.min(hw * 0.58, 1.9 + this.rand() * 0.4), room = Math.max(0, hw - half - 0.35); return makeStatic((this.rand() * 2 - 1) * room, y, half); }
 
   cull(belowY: number) {
     this.platforms = this.platforms.filter((p) => { if (p.y < belowY) { this.scene.remove(p.group); return false; } return true; });
@@ -856,6 +873,7 @@ export class Level {
         continue;
       }
       const P = h.parts;
+      if (h.kind === 'static') { updateStatic(h); continue; }
       if (updateLost(h, dt)) continue;
       if (updateStuff(h, dt)) continue;
       if (h.kind === 'peeper' && P) {

@@ -1,10 +1,12 @@
 // The Book of Weird Things: a field guide that fills in as you meet the world's creatures
 // and oddities. Rare ones only turn up high in the climb. Pictures are rendered from the
 // game's own models the first time the book is opened.
-import { ftFrom } from './feet';
+import { comma, ftFrom } from './feet';
+import { GHOST, MEET, SPOTS } from './climb';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { makePeeper, makeMoth, makeLantern, makeSnapper, Hazard, Platform } from './world';
+import { makePeeper, makeMoth, makeLantern, makeSnapper, Hazard, HazardKind, Platform } from './world';
+import { makeStatic } from './static';
 import { makeBrickMan, makeCrumb, makeCrayon } from './lost';
 import { wisp, door, stairs, whale } from './weird';
 import { seamEye, lostPencil } from './couch';
@@ -21,20 +23,22 @@ const thing = (look: Parameters<typeof makeThing>[0], w: number, type: Parameter
 export function bookId(h: Hazard) { return h.rare ?? (h.kind === 'snapper' ? 'flytrap' : h.kind === 'sock' ? 'sockworm' : h.kind); }
 const shut = (h: Hazard) => { h.parts!.top.rotation.z = 1.0; h.parts!.bot.rotation.z = -1.0; h.parts!.head.rotation.y = 0.3; return h.m; };
 
+const met = (k: HazardKind) => `Above ${comma(MEET[k]!)} ft`;
 export const ENTRIES: Entry[] = [
-  { id: 'peeper', name: 'Lint Peeper', creature: true, where: 'Everywhere', text: 'A clump of lint with one big eye. It drifts after you and never blinks first. Not to be mixed up with a dust bunny.', make: () => makePeeper(0, 0, [0, 0]).m },
-  { id: 'moth', name: 'Dust Moth', creature: true, where: 'Everywhere', text: 'Lost letters, mostly. The writing on their wings is what they said.', make: () => makeMoth(0, 0, [0, 0]).m },
-  { id: 'flytrap', name: 'Snap Cushion', creature: true, where: 'Everywhere', text: 'A throw pillow with a zipper for a mouth. Zipped shut, it is only a pillow. Unzipped, it is hungry.', make: () => { const h = makeSnapper(fakePlat); h.parts!.top.rotation.x = -0.9; h.m.rotation.y = 0.25; return h.m; } },
-  { id: 'brick', name: 'Brick Man', creature: true, where: 'Everywhere', text: 'A toy man with a peg on his head, for a hat nobody has found. He guards his seat and will not share it.', make: () => { const h = makeBrickMan(fakePlat); h.m.rotation.y = 0.3; return h.m; } },
-  { id: 'crumb', name: 'Crumb', creature: true, where: 'Everywhere', text: 'A bit of toast from a breakfast long ago. It has been running ever since.', make: () => makeCrumb(0, 0, [0, 0]).m },
-  { id: 'crayon', name: 'Crayon Guy', creature: true, where: 'Everywhere', text: 'He scribbles a zigzag through the air. Nobody has ever seen what he is drawing.', make: () => makeCrayon(0, 0, [0, 0]).m },
-  { id: 'lantern', name: 'Lint Angler', creature: true, where: `Above ${ftFrom(180)} ft`, text: 'A fish knitted from lint, with a button for an eye. The glowing lure gives pennies. The fish bites.', make: () => makeLantern(0, 0, [0, 0]).m },
-  { id: 'golden', name: 'Golden Peeper', creature: true, rare: true, where: `Rare, above ${ftFrom(350)} ft`, text: 'Lint spun from gold. Poke one for 25 pennies, if you can catch it.', make: () => makePeeper(0, 0, [0, 0], true).m },
-  { id: 'ghost', name: 'Ghost Moth', creature: true, rare: true, where: `Rare, above ${ftFrom(600)} ft`, text: 'Pale, quick and only half there. Worth 15 pennies.', make: () => makeMoth(0, 0, [0, 0], true).m },
-  { id: 'sockworm', name: 'Inchworm Sock', creature: true, where: 'Everywhere', text: 'Lost its pair so long ago it learned to walk. It is in no hurry.', make: () => makeSockWorm(fakePlat).m },
-  { id: 'lolly', name: 'Fuzzy Lollipop', creature: true, where: 'Everywhere', text: 'Cherry, once. Step on it and you are going nowhere fast.', make: () => makeLolly(fakePlat).m },
-  { id: 'ball', name: 'The Empty Hamster Ball', creature: true, where: `Above ${ftFrom(60)} ft`, text: 'It rolls back and forth, back and forth. Nobody is inside. Somebody was.', make: () => makeBall(0, 0, [0, 0]).m },
-  { id: 'teeth', name: "Grandpa's Other Teeth", creature: true, where: `Above ${ftFrom(80)} ft`, text: 'He lost them laughing. They are still laughing.', make: () => makeTeeth(0, 0, [0, 0]).m },
+  { id: 'peeper', name: 'Lint Peeper', creature: true, where: met('peeper'), text: 'A clump of lint with one big eye. It drifts after you and never blinks first. Not to be mixed up with a dust bunny.', make: () => makePeeper(0, 0, [0, 0]).m },
+  { id: 'moth', name: 'Dust Moth', creature: true, where: met('moth'), text: 'Lost letters, mostly. The writing on their wings is what they said.', make: () => makeMoth(0, 0, [0, 0]).m },
+  { id: 'flytrap', name: 'Snap Cushion', creature: true, where: met('snapper'), text: 'A throw pillow with a zipper for a mouth. Zipped shut, it is only a pillow. Unzipped, it is hungry.', make: () => { const h = makeSnapper(fakePlat); h.parts!.top.rotation.x = -0.9; h.m.rotation.y = 0.25; return h.m; } },
+  { id: 'brick', name: 'Brick Man', creature: true, where: met('brick'), text: 'A toy man with a peg on his head, for a hat nobody has found. He guards his seat and will not share it.', make: () => { const h = makeBrickMan(fakePlat); h.m.rotation.y = 0.3; return h.m; } },
+  { id: 'crumb', name: 'Crumb', creature: true, where: met('crumb'), text: 'A bit of toast from a breakfast long ago. It has been running ever since.', make: () => makeCrumb(0, 0, [0, 0]).m },
+  { id: 'crayon', name: 'Crayon Guy', creature: true, where: met('crayon'), text: 'He scribbles a zigzag through the air. Nobody has ever seen what he is drawing.', make: () => makeCrayon(0, 0, [0, 0]).m },
+  { id: 'lantern', name: 'Lint Angler', creature: true, where: met('lantern'), text: 'A fish knitted from lint, with a button for an eye. The glowing lure gives pennies. The fish bites.', make: () => makeLantern(0, 0, [0, 0]).m },
+  { id: 'golden', name: 'Golden Peeper', creature: true, rare: true, where: `Rare, above ${comma(MEET.peeper!)} ft`, text: 'Lint spun from gold. Poke one for 25 pennies, if you can catch it.', make: () => makePeeper(0, 0, [0, 0], true).m },
+  { id: 'ghost', name: 'Ghost Moth', creature: true, rare: true, where: `Rare, above ${comma(GHOST)} ft`, text: 'Pale, quick and only half there. Worth 15 pennies.', make: () => makeMoth(0, 0, [0, 0], true).m },
+  { id: 'sockworm', name: 'Inchworm Sock', creature: true, where: met('sock'), text: 'Lost its pair so long ago it learned to walk. It is in no hurry.', make: () => makeSockWorm(fakePlat).m },
+  { id: 'lolly', name: 'Fuzzy Lollipop', creature: true, where: met('lolly'), text: 'Cherry, once. Step on it and you are going nowhere fast.', make: () => makeLolly(fakePlat).m },
+  { id: 'ball', name: 'The Empty Hamster Ball', creature: true, where: met('ball'), text: 'It rolls back and forth, back and forth. Nobody is inside. Somebody was.', make: () => makeBall(0, 0, [0, 0]).m },
+  { id: 'teeth', name: "Grandpa's Other Teeth", creature: true, where: met('teeth'), text: 'He lost them laughing. They are still laughing.', make: () => makeTeeth(0, 0, [0, 0]).m },
+  { id: 'static', name: 'Static', where: met('static'), text: 'Stuffing that was rubbed the wrong way. It crackles, then it snaps. Wait for the snap, then go.', make: () => { const h = makeStatic(0, 0, 0.75); for (const k of ['bolt', 'glowa', 'glowb']) ((h.parts![k] as THREE.Mesh).material as THREE.Material).opacity = 0.9; return h.m; } },
   { id: 'bunny', name: 'Dust Bunny', where: `Above ${ftFrom(40)} ft`, text: 'Round, soft and pleased to see you. Land on one. It goes boing.', make: () => bunnyMesh().g },
   { id: 'home', name: 'A Lost Thing Going Home', where: `Above ${ftFrom(40)} ft`, text: 'Somebody upstairs has gone looking for it. So up it goes. Grab on.', make: () => homeThing('kite') },
   { id: 'breath', name: 'The Warm Breath', rare: true, where: `Rare, above ${ftFrom(120)} ft`, text: 'Warm air from somewhere far below. It smells a little of lake. Somebody very big just sighed.', make: thing('breath', 1.8, 'star') },
@@ -53,7 +57,7 @@ export const ENTRIES: Entry[] = [
   { id: 'wisp', name: 'Lantern Wisp', where: 'Everywhere', text: 'A warm little light that bobs along beside the climb, keeping you company.', make: wisp },
   { id: 'door', name: 'The Little Door', where: `Above ${ftFrom(100)} ft`, text: 'A door, inside the couch, with light behind it. It is never open when you get close.', make: door },
   { id: 'stairs', name: 'Stairs to Nowhere', where: `Above ${ftFrom(100)} ft`, text: 'Someone built these once. They stop halfway, with a lamp still lit at the top.', make: stairs },
-  { id: 'eye', name: 'The Eye in the Seam', where: `Above ${ftFrom(90)} ft`, text: 'Somebody very big is looking for something very small. When the eye opens wide, keep moving. He thinks you are lost, and he sends lost things back down.', make: () => { const e = seamEye(); e.userData.setOpen(1); return e; } },
+  { id: 'eye', name: 'The Eye in the Seam', where: `Above ${comma(SPOTS.eye)} ft`, text: 'Somebody very big is looking for something very small. When the eye opens wide, keep moving. He thinks you are lost, and he sends lost things back down.', make: () => { const e = seamEye(); e.userData.setOpen(1); return e; } },
   { id: 'whale', name: 'Behind the Fabric', rare: true, where: `Rare, above ${ftFrom(500)} ft`, text: 'Something enormous moves slowly behind the fabric wall. It does not seem to notice you. Yet.', make: whale },
   ...FINDS.map((f) => ({ id: f.id, name: f.name, text: f.text, find: true, rare: f.minM >= 200, where: f.minM ? `Found above ${ftFrom(f.minM)} ft` : 'Lost down the couch', make: f.make })),
 ];

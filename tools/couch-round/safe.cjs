@@ -9,13 +9,13 @@ const tests = {
     const { browser, page, errors } = await open('', { dpr: 2 }); await start(page);
     // the hang itself, frozen mid-save (first, because a miss below ends the climb)
     await stage(page, [[0, 0, 1.6]], { x: 1.3, dy: 0.5, vy: -1 });
-    const froze = await page.evaluate(() => new Promise((res) => { const t0 = performance.now(); const f = () => { if (__game.edgeT > 0.03 && __game.edgeT < 0.15) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' })); document.getElementById('paused').classList.add('hidden'); return res(true); } if (performance.now() - t0 > 8000) return res(false); requestAnimationFrame(f); }; f(); }));
-    await page.waitForTimeout(400); await page.screenshot({ path: out + '/edge.png' }); say('caught the hang', froze);
+    const froze = await page.evaluate(() => new Promise((res) => { const t0 = performance.now(); const f = () => { if (Math.abs(__game.edgeDX) > 0.02) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' })); document.getElementById('paused').classList.add('hidden'); return res(true); } if (performance.now() - t0 > 8000) return res(false); requestAnimationFrame(f); }; f(); }));
+    await page.waitForTimeout(400); await page.screenshot({ path: out + '/edge.png' }); say('caught the near miss', froze);
     await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' })));
-    await page.waitForFunction(() => __game.edgeT > 1, null, { timeout: 9000 });   // let that save wear off before timing the next
+    await page.waitForFunction(() => Math.abs(__game.edgeDX) < 0.001, null, { timeout: 9000 });   // let that save wear off before timing the next
     for (const [gap, want] of [[0.1, 'land'], [0.45, 'save'], [0.6, 'save'], [0.75, 'miss']]) {
       await stage(page, [[0, 0, 1.6]], { x: 0.8 + gap, dy: 0.6, vy: -1 });
-      const r = await page.evaluate(() => new Promise((res) => { const g = __game, t0 = performance.now(), y = __s[0].y; const f = () => { if (g.B.vy > 5) return res(g.edgeT < 0.5 ? 'save' : 'land'); if (g.B.y < y - 0.4) return res('miss'); if (performance.now() - t0 > 9000) return res('timeout'); requestAnimationFrame(f); }; f(); }));
+      const r = await page.evaluate(() => new Promise((res) => { const g = __game, t0 = performance.now(), y = __s[0].y; const f = () => { if (g.B.vy > 5) return res(Math.abs(g.edgeDX) > 0.01 ? 'save' : 'land'); if (g.B.y < y - 0.4) return res('miss'); if (performance.now() - t0 > 9000) return res('timeout'); requestAnimationFrame(f); }; f(); }));
       say(`edge ${gap}`, r === want, r);
       await page.waitForTimeout(900);
     }

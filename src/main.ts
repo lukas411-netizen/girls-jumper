@@ -12,6 +12,11 @@ import { COUCH_INTRO, couchIntro, makeCouchIntro } from './intro_couch';
 import { TOP_M, TOP_Y, makeTopDoor } from './topdoor';
 import { FT, comma, feet, ftFrom, ftText } from './feet';
 import { PLAN, Weather } from './weather';
+import { MEET, SPOTS } from './climb';
+import { makeStatic, phaseOf } from './static';
+import { halo, setGlow } from './glow';
+import { Surprises } from './surprise';
+import * as climbs from './climbs';
 import { snowSample } from './snow';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -48,6 +53,7 @@ const BOUNCE = 15.5;     // normal bounce speed  (apex ≈ 3.75 up)
 const BOOST = 12.5;      // rocket boost kick    (≈ +2.4 up)
 const PERFECT_BONUS = 2.5;
 const SPRING = 26;       // spring pad
+const WARM = 9;          // how fast a puff of warm air carries her up
 const BUNNY = 31;        // a dust bunny: springier than a spring (apex about 15 up)
 const POP = 18.6;        // a popcorn kernel going off under her
 const FLING = 24.5;      // the spoon catapult (apex about 9.4 up)
@@ -109,18 +115,21 @@ for (const l of [hemi, sun, rim]) l.layers.enableAll();
 // The players draw in a second pass over everything else, so platforms, enemies and
 // scenery never hide them (they used to slip behind tiles mid-jump).
 const HERO_LAYER = 1;
+let surprise: Surprises | null = null;
 function onHeroLayer(o: THREE.Object3D) {
   o.traverse((c) => { if ((c as THREE.Light).isLight) c.layers.enableAll(); else c.layers.set(HERO_LAYER); });
 }
 function draw() {
   camera.layers.set(0);
+  renderer.toneMappingExposure = surprise?.world ?? 1;
   renderer.render(scene, camera);
+  renderer.toneMappingExposure = surprise?.hero ?? 1;
   const bg = scene.background; scene.background = null;
   renderer.autoClear = false;
   renderer.clearDepth();
   camera.layers.set(HERO_LAYER);
   renderer.render(scene, camera);
-  renderer.autoClear = true; scene.background = bg;
+  renderer.autoClear = true; scene.background = bg; renderer.toneMappingExposure = 1;
   camera.layers.set(0);
 }
 
@@ -305,6 +314,14 @@ level.weird = BDAY;
 // The Eye in the Seam is Harold the Finder, looking for something very small. His lamp sweeps the climb
 // now and then. He thinks anything he finds down here is lost, and he sends lost things back down.
 const gaze = BDAY ? new Gaze(scene) : null;
+if (BDAY) surprise = new Surprises(scene, { hemi, sun, rim }, couchWall, audio, {
+  whump() {   // somebody has sat down: everything on screen jumps
+    vibrate(80); for (const p of level.platforms) if (!p.broken) p.bounce = Math.max(p.bounce, 1.5);
+    pop('WHUMP!', 'eye', { x: VW() / 2, y: window.innerHeight * 0.3 });
+  },
+  eye() { if (gaze && gaze.phase === 'idle') gaze.next = 0; },
+  hush(on) { if (on) book.see('whale'); if (state === 'play' || state === 'dive') audio.setIntensity(on ? 0 : 1); if (on && gaze) gaze.next = Math.max(gaze.next, 14); },
+});
 type Curse = 'mirror' | 'floaty' | 'tiny' | 'rain';
 const curse = { kind: '' as Curse | '', t: 0 };
 const CURSE_TIME = 6;
@@ -623,13 +640,13 @@ function play(who?: number, daily?: boolean, from = state === 'over' ? testFt : 
   maxY = 0; runBolts = 0; runGoods = { button: 0, thread: 0 }; sentBolts = 0; nextMilestone = 250; perfectStreak = 0;
   gotClear(); runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 };
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; kickCD = 0; kickT = 0;
-  hold = null; gum = false; stuck = 0; strand = 0; edgeT = 9; chan = 4; met = new Set(); stopRide();
+  hold = null; gum = false; stuck = 0; strand = 0; edgeDX = 0; chan = 4; met = new Set(); stopRide();
   gaze?.reset(); curse.kind = ''; curse.t = 0;
   setTeamUi();
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`Daily tower: ${c.streak} day streak!`), 900); }
-  weather.reset(); slip = 0; keySync(); level.reset(1.2); tapeMarks();
+  weather.reset(); surprise?.reset(from); slip = 0; keySync(); level.reset(1.2); tapeMarks();
   if (from) startAt(from / FT / METERS);
   level.fill(camY + 30);
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
@@ -733,7 +750,7 @@ function addCombo(at: { x: number; y: number }, label: string) {
 const eyeAt = new THREE.Vector3();
 function updateGaze(dt: number) {
   if (!gaze) return;
-  const active = state === 'play' && maxY * METERS > 90;
+  const active = state === 'play' && maxY * METERS * FT >= SPOTS.eye;   // it first opens there; after that, by chance
   const ws = scenery instanceof WeirdScenery ? scenery : null;
   if (ws) ws.eye.getWorldPosition(eyeAt); else eyeAt.set(0, camY + halfH, -20);
   const ev = gaze.update(dt, active, eyeAt, B.x, B.y + 0.7, time, maxY * METERS);
@@ -828,15 +845,15 @@ function reachG(g: number) {
 }
 
 // ---- SAFE LANDINGS (from Dad's version, round 9). A fall should be your own doing.
-/** how far past the end of a seat still counts: she gets her fingers to it and scrambles on */
+/** how far past the end of a seat still counts: she is pulled onto the end of it and bounces off the top like any landing */
 const EDGE = 0.34;
-const EDGE_HANG = 0.15;
-let edgeT = 9;       // seconds since the last fingertip save (drawn as a short hang, see the landing code in step)
+let edgeDX = 0;      // how far beside the seat she still is drawn after a near miss; it closes in a few frames
 let strand = 0;      // plain bounces in a row with nothing in reach above
 function edgeSave(p: Platform, side: number) {
-  B.x = p.x + side * (p.w / 2 + 0.1); B.vx *= 0.3;
+  // always from on top: she used to be drawn hanging beside the seat, which read as jumping from the middle of it (Luke, 2026-12-29)
+  const x = p.x + side * (p.w / 2 - 0.05); edgeDX = B.x - x; B.x = x; B.vx *= 0.3;
   land(p);
-  edgeT = 0; shake = Math.max(shake, 0.15); vibrate(18); audio.swish();
+  shake = Math.max(shake, 0.15); vibrate(18); audio.swish();
   particles.emit(p.x + side * p.w / 2, p.y + PLAT_H / 2, 0.3, 8, { color: [0xffffff, 0xf3e9d6], speed: 2.2, up: 1.6, size: 0.07, life: 0.4, spread: 0.6 });
 }
 /** a seat that puffs up out of the stuffing when the couch owes her one */
@@ -1097,6 +1114,7 @@ function penniesHome() { if (!testFt && BDAY && FROM_HOUSE) { sendPennies(runBol
 function recordRun(out = false) {
   const score = Math.floor(maxY * METERS * FT) / FT;   // whole feet, the number on the tape
   if (testFt) return showRecap(score, false, save.best);
+  if (BDAY && !autopilot) climbs.add(score * FT + 1e-6, out ? 'top' : 'fall');
   const isBest = score > save.best, bestBefore = save.best;
   // the house may have spent pennies since this page loaded: re-read the wallet first
   const fresh = loadSave();
@@ -1306,7 +1324,11 @@ function setHome() {
   for (const id of ['bookNew', 'setNew']) { const nb = document.getElementById(id); if (nb) { const n = book.found - seen; show(nb, n > 0); nb.textContent = String(n); } }
 }
 /** the settings card on the start page: the Book, the Finds box and the sound */
-function settings(on: boolean) { show($('settings'), on); }
+function settings(on: boolean) {
+  show($('settings'), on); const note = document.getElementById('climbsN'), c = climbs.sum(); if (!on || !note) return;
+  note.textContent = c.n ? `${c.n} climb${c.n > 1 ? 's' : ''} here. Half passed ${comma(c.half)} ft.` : 'No climbs here yet.';
+}
+const TEST_NAME: Record<string, string> = { tv: 'TV', sit: 'Sits down', lights: 'Lights out', warm: 'Warm air', night: 'Night light', shape: 'Huge shape' };
 $('play').onclick = () => play(BDAY ? heroSel : undefined, BDAY ? false : undefined);
 if (BDAY) {
   $('pickKeira').onclick = () => { pickHero(0); setHome(); };
@@ -1318,7 +1340,8 @@ if (BDAY) {
   $('setBtn').onclick = () => { audio.unlock(); audio.click(); settings(true); };
   if (TESTING) {
     const row = document.createElement('div'); row.id = 'testRow'; row.innerHTML = '<small>Test: start at</small>';
-    for (const [kind, ft] of PLAN) { const b = document.createElement('button'); b.textContent = kind; b.dataset.k = kind; b.onclick = () => { settings(false); play(heroSel, false, ft - 80); }; row.append(b); }
+    for (const [kind, ft] of [...PLAN.map(([k, f]) => [k, f] as const), ...Object.entries(SPOTS), ['static', MEET.static!] as const].sort((a, b) => a[1] - b[1])) { const b = document.createElement('button'); b.innerHTML = `${TEST_NAME[kind] ?? kind}<i>${comma(ft)} ft</i>`; b.dataset.k = kind; b.onclick = () => { settings(false); play(heroSel, false, ft - 80); }; row.append(b); }
+    const note = document.createElement('small'); note.id = 'climbsN'; row.append(note);
     $('setBack').before(row);
   }
   $('setBack').onclick = () => { audio.click(); settings(false); };
@@ -1343,7 +1366,7 @@ $('skinsBtn').onclick = () => openSkins();
 $('skinsBack').onclick = () => closeSkins();
 $('pauseBtn').onclick = () => togglePause(true);
 $('resume').onclick = () => togglePause(false);
-$('quit').onclick = () => { penniesHome(); togglePause(false); paused = false; show(ui.pause, false); toTitle(); };
+$('quit').onclick = () => { if (BDAY && !testFt && !autopilot) climbs.add(maxY * METERS * FT, 'quit'); penniesHome(); togglePause(false); paused = false; show(ui.pause, false); toTitle(); };
 ui.soundBtn.onclick = () => {
   audio.unlock();
   save.muted = !save.muted; store(save);
@@ -1415,6 +1438,21 @@ function hitHazard(h: Hazard) {
   particles.emit(B.x, B.y + 0.6, 0, 16, { color: [0xffe14a, 0xffffff], speed: 6, size: 0.1, life: 0.5 });
 }
 
+/** the stuffing's static: only the spark itself stings, and a kick at either tuft puts an end to it */
+function staticStep(h: Hazard) {
+  const ph = phaseOf(h), near = Math.abs(h.y - camY) < halfH - 0.5;
+  if (near && !h.seen) { h.seen = true; book.see('static'); }
+  if (near && ph !== h.cue) { if (ph === 1) audio.crackle(); if (ph === 2) audio.spark(); }
+  h.cue = ph;
+  const dy = Math.abs(h.y - (B.y + 0.7));
+  if (kickT > 0 && h.range.some((x) => Math.hypot(x - B.x, dy) < KICK_R)) { kickHit(h); return; }
+  if (ph !== 2 || dy > 0.7 || B.x < h.range[0] - 0.2 || B.x > h.range[1] + 0.2 || B.hurt > 0 || B.rush > 0 || hold) return;
+  B.hurt = 1.2; B.vy = Math.min(B.vy, -4); pound = false; perfectStreak = 0; lastHurt = { kind: 'static', rare: '', t: time }; runBites.push('static');
+  if (combo > 0) pop('COMBO LOST', 'zzz', toScreen(B.x, B.y + 2.4)); combo = 0; comboT = 0;
+  audio.crumble(); vibrate(80); shake = Math.max(shake, 0.3); pop('ZAP!', 'boing');
+  particles.emit(B.x, B.y + 0.7, 0.2, 18, { color: [0xffffff, 0xb9c0ff, 0x8f8cff], speed: 6, size: 0.07, life: 0.5 });
+}
+
 function hazardsAndPowers(dt: number) {
   if (tilt.calib > 0) tilt.calib -= dt;
   if (B.hurt > 0) B.hurt -= dt;
@@ -1434,6 +1472,7 @@ function hazardsAndPowers(dt: number) {
   }
   for (const h of level.hazards) {
     if (!h.alive) continue;
+    if (h.kind === 'static') { staticStep(h); continue; }
     if (BDAY && !h.seen && Math.abs(h.y - camY) < halfH - 0.5) { h.seen = true; book.see(bookId(h)); }
     if (h.kind === 'lantern' && h.lure && h.parts) {
       // the lanternfish's lure: harmless, and good for a few pennies
@@ -1619,11 +1658,12 @@ function step(dt: number) {
         B.vx += (want * STEER_MAX - B.vx) * Math.min(1, dt * (10 - ICE * slip));   // off a snowy seat she is slow to turn and slow to stop
         B.x += B.vx * dt;
       }
-      if (BDAY) B.x += weather.update(dt, { m: maxY * METERS, camY, halfH, halfW: halfH * camera.aspect, on: true, held: !!hold || B.rush > 0, x: B.x, reach: playHalfW, inset: Math.max(0, 210 / window.innerHeight * halfH - 2), seats: level.platforms });
+      if (BDAY) B.x += weather.update(dt, { m: maxY * METERS, camY, halfH, halfW: halfH * camera.aspect, on: true, held: !!hold || B.rush > 0, x: B.x, y: B.y, reach: playHalfW, inset: Math.max(0, 210 / window.innerHeight * halfH - 2), seats: level.platforms });
       // wrap-around: out one side, in the other
       if (B.x > wrapW) { B.x -= wrapW * 2; wrapFx(); }
       else if (B.x < -wrapW) { B.x += wrapW * 2; wrapFx(); }
     }
+    if (BDAY && state === 'play' && weather.warm.letGo && !hold && B.rush <= 0) safeSeat(Math.max(0, B.vy));
     const prevY = B.y;
     justLanded = false;
     if (hold) holdStep(dt);
@@ -1632,7 +1672,7 @@ function step(dt: number) {
         B.float -= dt;
         B.vy = Math.max(B.vy - G * 0.25 * dt, -1.5);
         if (B.float <= 0) { bubble.visible = false; audio.pop(); particles.emit(B.x, B.y + 0.7, 0, 18, { color: [0xff7fc8, 0xffc2e4, 0xffffff], speed: 5, size: 0.1, life: 0.5 }); }
-      } else { const g = G * (curse.kind === 'floaty' ? 0.55 : 1); B.vy -= reachG(g) * dt; }
+      } else { const g = G * (curse.kind === 'floaty' ? 0.55 : 1); B.vy -= reachG(g) * dt; if (BDAY && weather.warm.lift && state === 'play' && B.vy < WARM) B.vy = Math.min(WARM, B.vy + 62 * dt); }
       B.y += B.vy * dt;
     }
 
@@ -1684,7 +1724,7 @@ function step(dt: number) {
       else if (m >= TOP_M && level.cap < Infinity) startTop();
       // air pose
       bob.idle = false;
-      (bob as any).hang = BDAY && (B.rush > 0 || edgeT < EDGE_HANG) ? 1 : 0;
+      (bob as any).hang = BDAY && B.rush > 0 ? 1 : 0;
       if (B.rush > 0) bob.play(BDAY ? 'jump' : 'boost', 0.1); else if (bob.busy('flip')) { /* let the somersault finish */ } else if (B.vy < -3) bob.play('fall', 0.2); else if (B.vy > 1 && bob.pose !== 'boost') bob.play('jump', 0.12);
       bob.lean = THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1);
       bob.twirl += (B.vx * 0.06 - bob.twirl) * Math.min(1, dt * 8);
@@ -1773,18 +1813,14 @@ function step(dt: number) {
   } else {
     // Landing: she stays folded on the cushion for a few hundredths of a second, then
     // springs up to where the simulation already is. Only what is drawn lags; the physics doesn't.
-    landT += dt; edgeT += dt;
+    landT += dt; edgeDX *= Math.exp(-dt * 22);
     let dy = 0;
-    if (state === 'play' && edgeT < 0.6 && B.y > landTop) {
-      // a fingertip save: she drops to arm's length beside the seat, hangs for a blink, then hauls herself up after the simulation
-      if (edgeT < EDGE_HANG) { dy = landTop - 0.95 * Math.sin(Math.min(1, edgeT / (EDGE_HANG * 0.6)) * Math.PI / 2) - B.y; landD = -dy; }
-      else dy = -landD * Math.exp(-(edgeT - EDGE_HANG) * 12);
-    } else if (state === 'play' && landT < 0.5 && B.y > landTop) {
+    if (state === 'play' && landT < 0.5 && B.y > landTop) {
       const HOLD = 0.055;
       if (landT < HOLD) { dy = landTop - 0.05 * (landT / HOLD) - B.y; landD = -dy; }
       else dy = -landD * Math.exp(-(landT - HOLD) * 15);
     }
-    bob.root.position.set(B.x, B.y + dy, B.z);
+    bob.root.position.set(B.x + edgeDX, B.y + dy, B.z);
     (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null;
   }
   if (BDAY) updateRide(dt);
@@ -1806,6 +1842,11 @@ function step(dt: number) {
       (spellRing.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.75;
       spellRing.rotation.z += dt * 3;
     } else (spellRing.material as THREE.MeshBasicMaterial).opacity = 0;
+  }
+  if (surprise) {
+    surprise.update(dt, { ft: maxY * METERS * FT, camY, halfH, halfW: halfH * camera.aspect, inset: Math.max(0, 210 / window.innerHeight * halfH - 2), on: state === 'play' || state === 'dive', x: B.x, y: B.y });
+    shake = Math.max(shake, surprise.quake * 0.55);
+    if (surprise.dust > 0 && Math.random() < dt * 70) particles.emit((Math.random() * 2 - 1) * halfH * camera.aspect, camY + halfH + 0.5, Math.random() * 1.6 - 0.6, 1, { color: [0x8a6c48, 0x5e4a38, 0xa08562], speed: 0.9, up: -2.5, size: 0.06, life: 2.4, g: 5 });
   }
   if (BDAY && (state === 'play' || state === 'dive' || state === 'over')) updateGaze(dt);
   if (state === 'play' || state === 'dive') bob.root.visible = !(B.hurt > 0 && Math.floor(time * 20) % 2 === 0);
@@ -1906,7 +1947,7 @@ function updateCamera(dt: number) {
     couchWall.wall.position.set(camera.position.x * 0.9, camY, -48);
     couchWall.tex.offset.y = (camY * 0.12) / couchWall.tileH;
     const z = zoneAt(alt);
-    couchWall.mat.color.copy(z.color);
+    couchWall.mat.color.copy(z.color); surprise?.tint(couchWall.mat.color);
     if (z.index !== zoneIdx) {
       if (z.index > zoneIdx && state === 'play') pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
       zoneIdx = z.index;
@@ -2027,8 +2068,8 @@ function warm() {
     for (const v of [1, 10, 25] as const) add(makePenny(0, 0, v).m);
     add(makeGood('button', 0, 0).m); add(makeGood('thread', 0, 0).m); add(makeBrickMan(seat).m);
     add(makeComb(0, 0, 4.3, 1).m); add(makeKeys(0, 0).m); add(makePower('magnet', 0, 0, undefined, true).m); add(makePower('home', 0, 0, 'kite').m);
-    add(snowSample());
-    renderer.compile(kit, camera, scene);
+    add(snowSample()); add(makeStatic(0, 0, 2).m); setGlow(1); add(halo('lure')); add(halo('ghost'));
+    renderer.compile(kit, camera, scene); setGlow(0);
   } catch (e) { console.warn('warm-up skipped', e); }
 }
 
@@ -2079,5 +2120,5 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE || (!autopilot && !introSeen(COUCH_INTRO.id)))) startIntro();
-  (window as any).__game = { scenery, weather, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get slip() { return slip; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
+  (window as any).__game = { scenery, weather, surprise, climbs, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeDX() { return edgeDX; }, get girl() { return bob; }, get slip() { return slip; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
 })();

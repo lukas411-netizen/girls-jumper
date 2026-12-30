@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { FT } from './feet';
 import { SnowSeats } from './snow';
 import { Storm } from './storm';
+import { WarmAir } from './warm';
 import type { Platform } from './world';
 
-export type Kind = 'calm' | 'wind' | 'rain' | 'snow' | 'storm';
+export type Kind = 'calm' | 'warm' | 'wind' | 'rain' | 'snow' | 'storm';
 /** the weather by height, in feet. Between any two there is a calm stretch to get her breath back (Luke, 2026-12-29).
- *  Past the last one it all comes round again */
+ *  Past the last one it all comes round again, but not the warm air: that is only down low */
 const FIRST = 1300, LAP = 5100;
-export const PLAN: [Kind, number, number][] = [['wind', 1300, 1900], ['rain', 2300, 3200], ['snow', 3600, 4600], ['storm', 5000, 6000]];
+export const PLAN: [Kind, number, number][] = [['warm', 700, 1100], ['wind', 1300, 1900], ['rain', 2300, 3200], ['snow', 3600, 4600], ['storm', 5000, 6000]];
 /** and never less than this many seconds of calm, however fast something carried her through it */
 const REST = 8;
 export function kindAt(ft: number): Kind { const f = ft < FIRST ? ft : FIRST + ((ft - FIRST) % LAP); return PLAN.find(([, a, b]) => f >= a && f < b)?.[0] ?? 'calm'; }
@@ -18,7 +19,7 @@ const LIGHT = 2.3, STRONG = 3.3;         // sideways push at the height of a gus
 const GUST = 2.4, LEAD = 0.5;            // a gust's length, and how long it is seen and heard before it pushes
 const DROPS = 80, FLUFF = 18, FLAKES = 90;
 
-export interface Sky { m: number; camY: number; halfH: number; halfW: number; /** she is climbing */ on: boolean; /** something is carrying her: no push */ held: boolean; /** where she is, and how far out the seats go */ x: number; reach: number; /** how much of the top the tape and counters cover */ inset: number; seats: Platform[] }
+export interface Sky { m: number; camY: number; halfH: number; halfW: number; /** she is climbing */ on: boolean; /** something is carrying her: no push */ held: boolean; /** where she is, and how far out the seats go */ x: number; reach: number; /** how much of the top the tape and counters cover */ inset: number; seats: Platform[]; /** how high she is */ y?: number }
 
 export class Weather {
   /** how hard it is raining, 0 to 1 */
@@ -29,6 +30,7 @@ export class Weather {
   now: Kind = 'calm';
   readonly seats = new SnowSeats();
   readonly storm: Storm;
+  readonly warm: WarmAir;
   private rest = 0; private snowFrom = 0; private lastCam = 0;
   private flakes: THREE.InstancedMesh;
   private s = Array.from({ length: FLAKES }, () => ({ u: Math.random() * 2 - 1, v: Math.random() * 2 - 1, r: 0.035 + Math.random() * 0.055, z: Math.random() * 1.6, sp: 1.6 + Math.random() * 1.6, t: Math.random() * 6 }));
@@ -41,8 +43,8 @@ export class Weather {
   private f = Array.from({ length: FLUFF }, (_, i) => ({ u: Math.random() * 2 - 1, v: Math.random() * 2 - 1, len: 0.9 + Math.random() * 1.1, z: 0.6 + Math.random(), sp: 13 + i % 5 }));
   private o = new THREE.Object3D();
 
-  constructor(scene: THREE.Scene, private sound: { gust(): void; rainfall(k: number): void; thunder(near: boolean): void; brew(): void }, private strike: (x: number, half: number) => void) {
-    this.storm = new Storm(scene, sound);
+  constructor(scene: THREE.Scene, private sound: { gust(): void; rainfall(k: number): void; thunder(near: boolean): void; brew(): void; warm(): void }, private strike: (x: number, half: number) => void) {
+    this.storm = new Storm(scene, sound); this.warm = new WarmAir(scene, sound);
     const make = (color: number, w: number, n: number) => {
       const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, fog: false }), n);
       im.frustumCulled = false; im.visible = false; scene.add(im); return im;
@@ -52,7 +54,7 @@ export class Weather {
     this.flakes = make(0xffffff, 0.03, FLAKES); this.flakes.geometry = new THREE.CircleGeometry(1, 8);
   }
 
-  reset() { this.rain = this.env = this.left = this.lead = this.show = this.patter = 0; this.next = 2; this.snow = this.rest = 0; this.now = 'calm'; this.seats.clear(); this.storm.reset(); this.drops.visible = this.fluff.visible = this.flakes.visible = false; }
+  reset() { this.rain = this.env = this.left = this.lead = this.show = this.patter = 0; this.next = 2; this.snow = this.rest = 0; this.now = 'calm'; this.seats.clear(); this.storm.reset(); this.warm.reset(); this.drops.visible = this.fluff.visible = this.flakes.visible = false; }
 
   /** one step. Returns how far to push her sideways */
   update(dt: number, s: Sky) {
@@ -82,7 +84,7 @@ export class Weather {
     this.snow = THREE.MathUtils.clamp(this.snow + (snowing ? dt / 3 : -dt / 2), 0, 1);
     // the seats higher up have been gathering snow for longer
     this.seats.update(dt, s.seats, s.camY + s.halfH + 1, snowing, (p) => THREE.MathUtils.clamp((p.y * 2 - this.snowFrom) * FT / 700, 0, 0.6));
-    this.storm.update(dt, stormy, s, this.strike);
+    this.storm.update(dt, stormy, s, this.strike); this.warm.update(dt, this.now === 'warm', s);
     this.draw(dt, s);
     return push;
   }

@@ -171,7 +171,7 @@ export class WeirdScenery {
     const high = metres > 100;
     // springs belong to The Springs; the lost things thin out the deeper you go
     const springy = metres > 130 && metres < 420;
-    const kind = high && r < 0.07 ? 'door' : high && r < 0.13 ? 'stairs'
+    const kind = metres * 3.28084 > 4800 && r < 0.45 ? 'jelly' : high && r < 0.07 ? 'door' : high && r < 0.13 ? 'stairs'
       : r < (springy ? 0.5 : 0.2) ? 'spring' : r < 0.58 ? 'jelly' : r < 0.66 ? 'pencil' : r < 0.72 ? 'card' : r < 0.79 ? 'brick' : r < 0.85 ? 'sock'
       : r < 0.9 ? 'popcorn' : r < 0.94 ? 'button' : r < 0.97 ? 'coin' : 'thread';
     const make: Record<string, () => THREE.Object3D> = { spring: giantSpring, jelly: dustClump, pencil: lostPencil, card: lostCard, brick: toyBrick, sock: lostSock, popcorn, button: bigButton, coin: giantCoin, thread, door, stairs };
@@ -228,7 +228,11 @@ export class WeirdScenery {
     }
     // The Eye in the Seam. Asleep: no rip at all. When it wakes, the fabric tears open
     // high on one side, the eye opens, watches you, then the seam closes again.
-    if (this.stare > 0 && this.stareS < 0.01) { this.eyeSide = Math.random() < 0.5 ? -1 : 1; this.eyeY = camY; }
+    if (this.stare > 0 && this.stareS < 0.01) {
+      // on the side the next frame slat is not, so nothing hangs in front of it
+      const sl = this.pieces.filter((p) => p.kind === 'slat' && p.obj.position.y > camY + 5).sort((a, b) => a.obj.position.y - b.obj.position.y)[0];
+      this.eyeSide = sl ? -Math.sign(sl.obj.position.x) : Math.random() < 0.5 ? -1 : 1; this.eyeY = camY;
+    }
     this.stareS += (this.stare - this.stareS) * Math.min(1, dt * (this.stare > this.stareS ? 2.2 : 3.5));
     const st = this.stareS < 0.004 ? 0 : this.stareS;
     this.eye.position.set(this.eyeSide * 4.2, camY + 12.5 - (camY - this.eyeY) * 0.35, -43);
