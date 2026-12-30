@@ -1,5 +1,6 @@
 // Platforms, pennies, hazards, power-ups and the level generator.
 import * as THREE from 'three';
+import { drop } from './tidy';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
@@ -499,13 +500,13 @@ export class Level {
   constructor(public scene: THREE.Object3D, public halfW: () => number) {}
 
   reset(startY: number) {
-    for (const p of this.platforms) this.scene.remove(p.group);
-    for (const b of this.bolts) this.scene.remove(b.m);
-    for (const h of this.hazards) this.scene.remove(h.m);
-    for (const p of this.powers) this.scene.remove(p.m);
-    for (const f of this.finds) this.scene.remove(f.m);
-    for (const c of this.combs) this.scene.remove(c.m);
-    for (const k of this.keys) this.scene.remove(k.m);
+    for (const p of this.platforms) drop(this.scene, p.group);
+    for (const b of this.bolts) drop(this.scene, b.m);
+    for (const h of this.hazards) drop(this.scene, h.m);
+    for (const p of this.powers) drop(this.scene, p.m);
+    for (const f of this.finds) drop(this.scene, f.m);
+    for (const c of this.combs) drop(this.scene, c.m);
+    for (const k of this.keys) drop(this.scene, k.m);
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
     this.topY = startY; this.ghostDue = up(GHOST) >= startY; this.unmet = CREATURES.map((c) => c[0]).filter((k) => up(MEET[k]!) >= startY).sort((a, b) => MEET[a]! - MEET[b]!); this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120;
     this.sinceGood = { button: 0, thread: 0 }; this.nextGood = { button: 6, thread: 12 };
@@ -592,7 +593,7 @@ export class Level {
     }
     return this.deck.pop() ?? '';
   }
-  private clearBolts(test: (b: Bolt) => boolean) { this.bolts = this.bolts.filter((b) => { if (test(b)) { this.scene.remove(b.m); return false; } return true; }); }
+  private clearBolts(test: (b: Bolt) => boolean) { this.bolts = this.bolts.filter((b) => { if (test(b)) { drop(this.scene, b.m); return false; } return true; }); }
 
   fill(toY: number) {
     toY = Math.min(toY, this.cap);
@@ -802,15 +803,15 @@ export class Level {
   private placeStatic(y: number, hw: number) { const half = Math.min(hw * 0.58, 1.9 + this.rand() * 0.4), room = Math.max(0, hw - half - 0.35); return makeStatic((this.rand() * 2 - 1) * room, y, half); }
 
   cull(belowY: number) {
-    this.platforms = this.platforms.filter((p) => { if (p.y < belowY) { this.scene.remove(p.group); return false; } return true; });
-    this.bolts = this.bolts.filter((b) => { if (!b.alive || b.y < belowY) { this.scene.remove(b.m); return false; } return true; });
-    this.hazards = this.hazards.filter((h) => { if (h.y < belowY - 4) { this.scene.remove(h.m); return false; } return true; });
-    this.powers = this.powers.filter((p) => { if (!p.alive || p.y < belowY) { this.scene.remove(p.m); return false; } return true; });
+    this.platforms = this.platforms.filter((p) => { if (p.y < belowY) { drop(this.scene, p.group); return false; } return true; });
+    this.bolts = this.bolts.filter((b) => { if (!b.alive || b.y < belowY) { drop(this.scene, b.m); return false; } return true; });
+    this.hazards = this.hazards.filter((h) => { if (h.y < belowY - 4) { drop(this.scene, h.m); return false; } return true; });
+    this.powers = this.powers.filter((p) => { if (!p.alive || p.y < belowY) { drop(this.scene, p.m); return false; } return true; });
     this.finds = this.finds.filter((f) => { if (!f.alive || f.y < belowY) { if (f.alive && f.def.id === 'key') this.keyOut = false;   // missed it: it is waiting again a little higher up
       if (f.alive) this.placedSp.delete(f.def.id);
-      this.scene.remove(f.m); return false; } return true; });
-    this.combs = this.combs.filter((c) => { if (c.y + c.h < belowY) { this.scene.remove(c.m); return false; } return true; });
-    this.keys = this.keys.filter((k) => { if (k.gone > 1.6 || k.y < belowY - 1) { this.scene.remove(k.m); return false; } return true; });
+      drop(this.scene, f.m); return false; } return true; });
+    this.combs = this.combs.filter((c) => { if (c.y + c.h < belowY) { drop(this.scene, c.m); return false; } return true; });
+    this.keys = this.keys.filter((k) => { if (k.gone > 1.6 || k.y < belowY - 1) { drop(this.scene, k.m); return false; } return true; });
     this.spots = this.spots.filter((sp) => sp.y > belowY - 2); this.bands = this.bands.filter((by) => by > belowY - 2);
   }
 

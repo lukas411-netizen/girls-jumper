@@ -50,8 +50,9 @@ const darkHole = new THREE.MeshBasicMaterial({ color: 0x0a0608 });
 const geo = new Map<string, THREE.BufferGeometry>();
 const rb = (w: number, h: number, d: number, r: number) => {
   const k = `${w.toFixed(2)}|${h.toFixed(2)}|${d.toFixed(2)}|${r.toFixed(2)}`;
-  if (!geo.has(k)) geo.set(k, new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)));
-  return geo.get(k)!;
+  let g = geo.get(k);
+  if (!g) { geo.set(k, g = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))); g.addEventListener('dispose', () => geo.delete(k)); }   // let go of with its last seat (tidy.ts)
+  return g;
 };
 const BUTTON = new THREE.SphereGeometry(0.035, 8, 6);
 const LEG = new THREE.CylinderGeometry(0.035, 0.022, 0.22, 8);

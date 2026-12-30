@@ -18,6 +18,8 @@ import { halo, setGlow } from './glow';
 import { Surprises } from './surprise';
 import * as climbs from './climbs';
 import { snowSample } from './snow';
+import { Sharpness } from './sharp';
+import { drop } from './tidy';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -34,8 +36,8 @@ import { CastHero } from './cast';
 const BDAY = document.body.dataset.edition === 'bday';
 import { Audio } from './audio';
 import { Particles, makeSky, makeStars, makeCloud, popText, WEIRD_STAGES, cloudMat } from './fx';
-import { WeirdScenery } from './weird';
-import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL } from './couch';
+import { WeirdScenery, BACK } from './weird';
+import { makeCouchWall, makeFurniture, makeFindMesh, frameSlat, FINDS, zoneAt, ZONES, SPECIAL } from './couch';
 const FIND_NAMES: Record<string, string> = Object.fromEntries(FINDS.map((f) => [f.id, f.name]));
 import { Gaze } from './eye';
 import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
@@ -75,7 +77,8 @@ const METERS = 2;        // world units → metres (shown as feet: feet.ts)
 // ---------------------------------------------------------------- renderer & scene
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+const sharp = new Sharpness(Math.min(window.devicePixelRatio, 1.75), (r) => renderer.setPixelRatio(r));
+renderer.setPixelRatio(sharp.ratio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 
@@ -128,7 +131,9 @@ function draw() {
   renderer.autoClear = false;
   renderer.clearDepth();
   camera.layers.set(HERO_LAYER);
+  scene.matrixWorldAutoUpdate = false;   // nothing has moved since the first pass
   renderer.render(scene, camera);
+  scene.matrixWorldAutoUpdate = true;
   renderer.autoClear = true; scene.background = bg; renderer.toneMappingExposure = 1;
   camera.layers.set(0);
 }
@@ -630,7 +635,7 @@ function play(who?: number, daily?: boolean, from = state === 'over' ? testFt : 
   audio.click();
   if (state === 'over') { toTitle(); if (BDAY) for (const k of kids) k.root.visible = k === bob; }   // the start screen shows both girls; the climb only hers
   testFt = from; if (from) pretend(true);
-  state = 'launch';
+  state = 'launch'; sharp.rest();
   launchT = 0;
   tiltRecenter();
   if (BDAY) { B.x = bob.root.position.x; B.z = 0; }
@@ -1997,17 +2002,19 @@ function tapeUpdate() {
     if (nextEl.offsetWidth + 14 > VW() / 2 - (next.m * FT > 900 ? 64 : 52)) nextEl.classList.add('slim'); nextEl.classList.add('flip'); }
 }
 
+let highShown = -1;
 function updateHud() {
   if (state === 'play' || state === 'dive') {
-    ui.height.textContent = comma(Math.floor(maxY * METERS * FT));
+    const high = Math.floor(maxY * METERS * FT); if (high !== highShown) { highShown = high; ui.height.textContent = comma(high); }
     tapeUpdate();
     if (BDAY) { const p = purse.have(); for (const k of purse.KINDS) { const el = chips[k].lastElementChild!, t = String(p[k] - inAir[k]); if (el.textContent !== t) el.textContent = t; } }
     else ui.hudBolts.textContent = String(runBolts);
     ui.boostPip.classList.toggle('ready', B.boostReady || B.rush > 0);
     ui.boostPip.classList.toggle('fx', B.rush > 0 || B.magnet > 0);
     if (curseEl) { show(curseEl, curse.t > 0); if (curse.t > 0) curseEl.textContent = 'CURSED: ' + CURSE_NAMES[curse.kind as Curse].replace('!', '') + ' ' + Math.ceil(curse.t); }
-    ui.boostPip.textContent = BDAY ? (B.rush > 0 ? 'HOLD ON!' : B.magnet > 0 ? `MAGNET ${Math.ceil(B.magnet)}` : '')
+    const pip = BDAY ? (B.rush > 0 ? 'HOLD ON!' : B.magnet > 0 ? `MAGNET ${Math.ceil(B.magnet)}` : '')
       : B.rush > 0 ? 'ROCKET RUSH!' : B.magnet > 0 ? `MAGNET ${Math.ceil(B.magnet)}` : B.boostReady ? 'ROCKET READY' : 'RECHARGING…';
+    if (ui.boostPip.textContent !== pip) ui.boostPip.textContent = pip;
     if (comboEl) {
       show(comboEl, combo > 0);
       if (combo > 0) { comboEl.firstElementChild!.textContent = 'x' + mult(); (comboEl.lastElementChild as HTMLElement).style.width = (comboT / COMBO_TIME * 100).toFixed(1) + '%'; }
@@ -2041,6 +2048,7 @@ let last = performance.now();
 const STEP = 1 / 120;
 function frame(now: number) {
   requestAnimationFrame(frame);
+  if (state === 'play' && !paused) sharp.frame(now - last);
   let dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (state === 'loading') return;
@@ -2057,24 +2065,43 @@ function frame(now: number) {
   if (useBloom) composer.render(); else draw();
 }
 
-// Build every shader once before the first jump, so nothing stutters the first time it shows up mid-climb:
-// the other girl on the next climb (13 shaders at once, over a second on a slow tablet), a lost thing, Harold's eye.
+// Draw one of everything before the first jump, behind the loading screen, so nothing stutters the first time it shows up
+// mid-climb. Really drawn, not just compiled: an iPhone leaves the last of the work until a thing is first drawn.
+// Anything new that can appear in a climb belongs in here. tools/couch-round/warm.cjs says if something was missed.
+// (The number of lights must never change either: every shader is built for that number, so one more or less rebuilds them all.)
 function warm() {
+  if (!BDAY) { renderer.compile(scene, camera); return; }
+  const kit = new THREE.Group(), undo: (() => void)[] = [];
   try {
-    renderer.compile(scene, camera);   // walks hidden things too
-    if (!BDAY) return;
-    const kit = new THREE.Group(), seat = makePlatform('normal', 0, 0, 1.6, 0), r: [number, number] = [-1, 1];
+    const seat = makePlatform('normal', 0, 0, 1.6, 0), r: [number, number] = [-1, 1];
     const add = (o?: THREE.Object3D) => { if (o) kit.add(o); };
-    add(seat.group);
-    for (const t of ['moving', 'crumble', 'spring', 'star'] as const) add(makePlatform(t, 0, 0, 1.6, 1).group);
+    for (const w of [1.5, 2.2]) for (let i = 0; i < 10; i++) add(makeFurniture('normal', 0, 0, w, i).group);
+    for (const t of ['moving', 'crumble', 'spring', 'star', 'boostgap'] as const) add(makeFurniture(t, 0, 0, 1.6, 1).group);
     for (const [l, t] of [['kernel', 'popcorn'], ['puff', 'crumble'], ['fork', 'fork'], ['spoon', 'spoon'], ['remote', 'normal'], ['tray', 'normal'], ['card', 'moving'], ['bunny', 'bunny'], ['breath', 'star']] as const) add(makeThing(l, t, 0, 0, 1.6, 0).group);
+    const pop = makeThing('kernel', 'popcorn', 0, 0, 0.85, 0); popKernel(pop); add(pop.group);
     for (const h of [makePeeper(0, 0, r), makePeeper(0, 0, r, true), makeMoth(0, 0, r), makeMoth(0, 0, r, true), makeLantern(0, 0, r), makeSnapper(seat), makeSockWorm(seat), makeLolly(seat), makeBall(0, 0, r), makeTeeth(0, 0, r)]) add(h.m);
+    for (const e of BOOK_ENTRIES) add(e.make());                                  // every creature and every find
+    for (const f of FINDS) add(makeFindMesh(f));
+    for (const make of Object.values(BACK)) add(make());                          // the background
+    for (const sd of [-1, 1]) add(frameSlat(sd));
     for (const v of [1, 10, 25] as const) add(makePenny(0, 0, v).m);
     add(makeGood('button', 0, 0).m); add(makeGood('thread', 0, 0).m); add(makeBrickMan(seat).m);
-    add(makeComb(0, 0, 4.3, 1).m); add(makeKeys(0, 0).m); add(makePower('magnet', 0, 0, undefined, true).m); add(makePower('home', 0, 0, 'kite').m);
+    add(makeComb(0, 0, 4.3, 1).m); add(makeKeys(0, 0).m); add(makePower('magnet', 0, 0, undefined, true).m);
+    for (const k of HOME_KINDS) add(makePower('home', 0, 0, k, true).m);
     add(snowSample()); add(makeStatic(0, 0, 2).m); setGlow(1); add(halo('lure')); add(halo('ghost'));
-    renderer.compile(kit, camera, scene); setGlow(0);
+    scene.add(kit);
+    // everything shows for this one picture, wherever it is, and then goes back to how it was
+    scene.traverse((o) => {
+      const m = o as THREE.InstancedMesh, { visible, frustumCulled, count } = m;
+      if ((o as THREE.Light).isLight) return;
+      o.visible = true; o.frustumCulled = false; if (m.isInstancedMesh && !count) m.count = 1;
+      undo.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; if (m.isInstancedMesh) m.count = count; });
+    });
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, 2, 2);   // two dots of it is enough, and quick
+    draw();
   } catch (e) { console.warn('warm-up skipped', e); }
+  for (const f of undo) f();
+  renderer.setScissorTest(false); setGlow(0); drop(scene, kit);
 }
 
 // ---------------------------------------------------------------- boot
@@ -2087,7 +2114,7 @@ function warm() {
         const cast = await Promise.all([KEIRA_GLB, MILA_GLB, GEORGE_GLB].map((u) => CastHero.load(u)));
         // one look for Mila here and in the house: no sunglasses. And nobody down the couch has rocket boots.
         for (const c of cast) {
-          c.showRockets = false;
+          c.showRockets = false; c.flameLight.removeFromParent();   // and no rocket light: hiding a girl with one changed the number of lights, which rebuilt every shader as the climb began
           for (const [name, o] of Object.entries(c.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(name)) o.visible = false;
         }
         // the player's own two kids, if they made them in the house (ship round 6b). Before they go on the hero layer, so the short cut goes with them
@@ -2115,9 +2142,11 @@ function warm() {
   if (!BDAY) { onHeroLayer(bob.root); scene.add(bob.root); }
   bob.setPalette(save.skin);
   await fontsReady();
-  ui.loading.classList.add('hidden');
   toTitle();
+  if (BDAY) book.pic('sock');   // the little pictures, now and not on the first GO
   warm();
+  ui.loading.classList.add('hidden');
+  last = performance.now();
   requestAnimationFrame(frame);
   // Coming down through the couch you land on the start screen, with whoever led the way picked.
   // The story of how they got here plays on the first visit (it used to play every time they came down from the house). One tap on Skip ends it.
