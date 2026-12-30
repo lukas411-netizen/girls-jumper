@@ -1,6 +1,7 @@
 import './store';
+import { FT, feet } from './feet';
 // Player progress, kept on the device. (Cloud save comes with the store release.)
-export interface Save { /** the house money, in cents */ bolts: number; /** pennies on their way home from the couch: the house turns them into money (house save.ts cashCouch) and takes this away */ couch?: number; best: number; owned: string[]; skin: string; muted: boolean }
+export interface Save { /** the house money, in cents */ bolts: number; /** pennies on their way home from the couch: the house turns them into money (house save.ts cashCouch) and takes this away */ couch?: number; /** best climb in metres. On the device it is kept as whole metres, as it always was, with the exact feet beside it (bestFt) */ best: number; bestFt?: number; owned: string[]; skin: string; muted: boolean }
 // A staging build (VITE_STAGE=1, the couch-next test link) lives on the same site as the real game, so it keeps
 // its own copy of everything it saves, made from the real ones the first time it runs. The staged house
 // (house-next) uses the same two names for the wallet and the house save, so the two test copies share them.
@@ -19,7 +20,7 @@ const DEFAULT: Save = { bolts: 0, best: 0, owned: ['emerald'], skin: 'emerald', 
 export function load(): Save {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (s && typeof s === 'object') return { ...DEFAULT, ...s, owned: Array.isArray(s.owned) && s.owned.length ? s.owned : ['emerald'] };
+    if (s && typeof s === 'object') return { ...DEFAULT, ...s, best: Math.max(s.best || 0, (s.bestFt || 0) / FT), owned: Array.isArray(s.owned) && s.owned.length ? s.owned : ['emerald'] };
   } catch { /* storage blocked: play without saving */ }
   return { ...DEFAULT, owned: [...DEFAULT.owned] };
 }
@@ -29,7 +30,7 @@ export function store(s: Save) {
     const cur = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (cur && typeof cur === 'object') { if (typeof cur.bolts === 'number') s.bolts = cur.bolts; if (cur.couch > 0) s.couch = cur.couch; else delete s.couch; }
   } catch { /* storage blocked */ }
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, best: Math.floor(s.best + 1e-6), bestFt: feet(s.best) })); } catch { /* ignore */ }
 }
 /** pennies from a climb that started at the house couch: left beside the money for the house to count */
 export function sendPennies(n: number) {

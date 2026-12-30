@@ -91,7 +91,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   /* ---------- HUD ---------- */
   #hud { position: fixed; left: 0; right: 0; top: calc(var(--safe-top) + 8px); display: flex; justify-content: space-between; align-items: flex-start; padding: 0 12px; z-index: 6; pointer-events: none; }
   #height { font: clamp(40px, 12vw, 64px) 'Lilita One', sans-serif; -webkit-text-stroke: 2px #3a0b63; text-shadow: 0 4px 0 #3a0b63, 0 8px 12px rgba(0,0,0,.25); text-align: center; flex: 1; line-height: 1; }
-  #height::after { content: 'm'; font-size: .45em; margin-left: 2px; }
+  #height::after { content: 'ft'; font-size: .45em; margin-left: 2px; }
   .chip { font: 22px 'Lilita One', sans-serif; padding: 6px 12px; border-radius: 99px; background: rgba(58,11,99,.45); display: flex; gap: 6px; align-items: center; min-width: 74px; }
   #boostPip { position: fixed; left: 50%; bottom: calc(var(--safe-bot) + 22px); transform: translateX(-50%); font: 18px 'Lilita One', sans-serif; letter-spacing: 1px;
     padding: 8px 18px; border-radius: 99px; background: rgba(58,11,99,.4); opacity: .55; transition: all .15s; z-index: 6; }
@@ -429,10 +429,12 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   #nextUp img, #nextUp svg { width:20px; height:20px; display:block; object-fit:contain; }
   #nextUp img.keypic { transform:scale(1.5) rotate(-20deg); }
   #nextUp span { padding-top:2px; }
+  #nextUp.slim b { display:none; }
+  #nextUp b { font-weight:400; }
   #nextUp.flip { animation:nextIn .35s cubic-bezier(.3,1.5,.5,1); }
   @keyframes nextIn { from { transform:translateY(-8px) scale(.9); opacity:0; } }
   #height { position:absolute; left:50%; top:calc(var(--safe-top) + 4px); transform:translateX(-50%); flex:none; background:var(--card); border:2px solid var(--tickink); border-radius:5px; padding:0 14px; color:var(--ink) !important; font:400 28px/34px var(--slab) !important; letter-spacing:0; -webkit-text-stroke:0 !important; text-shadow:none !important; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  #height::after { content:' m'; } #height::before { content:''; position:absolute; left:50%; bottom:-17px; margin-left:-1px; width:2px; height:15px; background:var(--red); }
+  #height::after { content:' ft'; } #height::before { content:''; position:absolute; left:50%; bottom:-17px; margin-left:-1px; width:2px; height:15px; background:var(--red); }
   #pauseBtn { all:unset; cursor:pointer; pointer-events:auto; width:42px; height:42px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#efe6d2,#b9ab8c 70%); box-shadow:inset 0 0 0 4px rgba(0,0,0,.14), var(--lift); text-align:center; font:400 13px/42px var(--toy); color:#3a2f22; letter-spacing:1px; }
   .chip { position:relative; transform:rotate(2deg); padding-left:40px !important; clip-path:none; margin-top:9px; }
   #boostPip { display:none !important; }
@@ -476,7 +478,9 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   #recap::before { content:'COUCH WORLD'; display:block; text-align:center; font:400 21px/1 var(--slab); letter-spacing:.06em; }
   .rc-head { display:block; text-align:center; border-bottom:1.5px dashed var(--ink); padding:6px 0 9px; margin-bottom:6px; }
   .rc-head h2 { font:400 11.5px/1.2 var(--type) !important; letter-spacing:.14em; text-transform:uppercase; margin:0; }
-  #newBest { position:absolute; right:8px; top:74px; background:none; border:3px solid #b3261e; color:#b3261e; border-radius:6px; padding:4px 8px 1px; font:400 16px/1 var(--slab); letter-spacing:.08em; transform:rotate(13deg); opacity:.88; z-index:2; }
+  /* a new best is stamped where the Best line would be: four-digit heights in feet fill the row above */
+  .rc-height:has(#newBest:not(.hidden)) small { display:none; }
+  #newBest { display:block; position:relative; width:126px; box-sizing:border-box; margin:1px auto 5px; text-align:center; white-space:nowrap; background:none; border:3px solid #b3261e; color:#b3261e; border-radius:6px; padding:4px 8px 1px; font:400 16px/1 var(--slab); letter-spacing:.08em; transform:rotate(-4deg); opacity:.88; z-index:2; }
   .rc-height { display:block; text-align:center; margin:0; } .rc-height b { font:400 54px/1.05 var(--slab) !important; letter-spacing:0; } .rc-height small { display:block; font:400 12px var(--type) !important; opacity:.7; }
   #recap .ladder { margin:8px 8px 2px; } .rc-line { text-align:center; font:400 13px/1.3 var(--type) !important; margin:4px 0 0; } .rc-line b { color:var(--tealb) !important; font-weight:400; }
   #overRows { gap:0; margin-top:9px; border-top:1.5px dashed var(--ink); }
@@ -530,6 +534,11 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   #settings #soundBtn { width:auto; height:48px; display:flex; align-items:center; justify-content:center; gap:12px; background:none; box-shadow:none; border-radius:0; font:400 18px var(--type); color:var(--ink); }
   #settings #soundBtn::before { content:none; } #settings #soundBtn svg { box-sizing:border-box; width:44px; height:44px; padding:12px; border-radius:50%; background:var(--red); box-shadow:0 3px 0 rgba(0,0,0,.35); }
   #settings #soundBtn.off svg { background:#7d776f; }
+  /* the test link only: start a climb just below each kind of weather (main.ts TESTING) */
+  #testRow { display:grid; grid-template-columns:1fr 1fr; gap:8px; border-top:1.5px dashed var(--ink); padding-top:10px; }
+  #testRow small { grid-column:1/-1; font:400 14px var(--type); }
+  #testRow button { all:unset; cursor:pointer; box-sizing:border-box; height:44px; text-align:center; background:var(--tealb); color:#fff; border-radius:3px; box-shadow:0 3px 0 rgba(0,0,0,.3); font:400 16px/46px var(--slab); text-transform:capitalize; }
+  #testRow button:focus-visible { outline:3px solid var(--tick); outline-offset:2px; }
   #setBack { display:grid !important; place-items:center; text-align:center; background:var(--tick) !important; color:var(--tickink) !important; border:0 !important; border-radius:3px !important; height:50px; padding:0 !important; box-shadow:0 3px 0 rgba(0,0,0,.3) !important; font:400 20px var(--slab) !important; text-shadow:none !important; }
   /* the end ticket: AGAIN and home always stay on the screen; on a short one the ticket gives way and scrolls */
   #over { display:flex; }
@@ -540,7 +549,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
   .goods b { font:400 17px/1 var(--slab); } .goods small { font:400 11px/1.2 var(--type); opacity:.75; white-space:nowrap; }
   @media (max-height: 700px) {
     #over { gap:12px; padding-top:calc(var(--safe-top) + 10px); padding-bottom:calc(var(--safe-bot) + 10px); }
-    #recap { padding:12px 16px 24px; } #recap::before { font-size:17px; } .rc-height b { font-size:40px !important; } .rc-head { padding:4px 0 6px; margin-bottom:3px; } #newBest { top:52px; }
+    #recap { padding:12px 16px 24px; } #recap::before { font-size:17px; } .rc-height b { font-size:40px !important; } .rc-head { padding:4px 0 6px; margin-bottom:3px; }
     .rc-btns { gap:8px; } .rc-btns .gobtn { height:54px; font:400 26px/54px var(--slab) !important; }
     .rc-btns .gobtn::after { height:54px; }
   }
@@ -550,7 +559,7 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
     .goods { gap:3px; } .goods .nut { width:20px; height:20px; } .goods > span { column-gap:3px; } .goods b { font-size:13px; } .goods small { font-size:9.5px; }
     .rc-btns .gobtn { height:46px; font:400 22px/46px var(--slab) !important; } .rc-btns .gobtn::after { height:46px; }
   }
-  @media (max-height: 480px) and (min-aspect-ratio: 56/100) { #menu { zoom:.66; } #menu #climb { display:none; } }
+  @media (max-height: 480px) and (min-aspect-ratio: 56/100) { #settings .panel { zoom:.78; } #menu { zoom:.66; } #menu #climb { display:none; } }
   .pk-ring { position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:5px solid #fff4d6; animation:pkRing .55s cubic-bezier(.2,.7,.4,1) forwards; }
   @keyframes pkRing { from { transform:scale(.3); opacity:1; } to { transform:scale(4); opacity:0; border-width:1px; } }
   .pk-spark { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; background:#fff8e2; clip-path:polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation:pkSpark .6s cubic-bezier(.15,.8,.4,1) both; }
@@ -615,8 +624,8 @@ S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v
 
 <div id="over" class="center hidden">
   <div id="recap">
-    <div class="rc-head st" style="--i:0"><h2 id="overTitle">Nice climb</h2><span id="newBest">New best</span></div>
-    <div class="rc-height st" style="--i:0"><b id="overScore">0 m</b><small>Best <span id="overBest">0 m</span></small></div>
+    <div class="rc-head st" style="--i:0"><h2 id="overTitle">Nice climb</h2></div>
+    <div class="rc-height st" style="--i:0"><b id="overScore">0 ft</b><small>Best <span id="overBest">0 ft</span></small><span id="newBest">New best</span></div>
     <div class="ladder st" id="overLadder" style="--i:1"></div>
     <p class="rc-line st" id="overZone" style="--i:1"></p>
     <div id="overRows"></div>

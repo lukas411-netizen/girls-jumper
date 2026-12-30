@@ -19,7 +19,7 @@ A public repo means anyone can read the code, including the girls' first names. 
 The title on screen is **Couch World**. Keira and Mila bounce up through the inside of a couch: sofas, forks, spoons and popcorn to land on, lost things to find, odd creatures to kick or stomp. You climb until you fall.
 
 - **Controls:** tilt, drag, or arrow keys to steer. Tap or space is the move: Keira's spin kick, Mila's flying punch. The girl is picked on the start screen and stays for the whole climb (Luke, 2026-12-29: no swapping mid-climb).
-- **Five zones:** Under the Cushions (0 m), The Springs (150), The Lining (400), The Back of the Couch (700), Where the Light Stops (1,100). Luke has climbed to 1,100 m.
+- **Five zones:** Under the Cushions (0 ft), The Springs (500), The Lining (1,300), The Back of the Couch (2,300), Where the Light Stops (3,600). Weather, with calm between: wind 1,300 to 1,900, rain 2,300 to 3,200, snow 3,600 to 4,600, thunderstorm 5,000 to 6,000, then round again (`PLAN` in `src/weather.ts`). Heights are shown in feet and kept in metres (`src/feet.ts`). Luke has climbed to about 3,600 ft.
 - **To collect:** pennies, dimes and quarters (score only here), 13 kinds of lost things, and a 46-page Book of Weird Things.
 - **The look:** "lost and found": letter tiles, name stickers, tickets, a tape measure for height. Luke chose it.
 - **Made with** Three.js 0.170, TypeScript and Vite. Sound is made in code; there are no audio files.
@@ -50,7 +50,7 @@ The game page is `dist/keira.html`; publish it as `index.html` beside `dist/asse
 Checked 2026-12-29: a clean install builds every file identical to the saved build, the type check passes, and the `/jumper/` page (run locally from the repo's files) starts and plays with no page errors.
 
 - **Main files:** `src/main.ts` (play), `world.ts` (what appears where), `couch.ts` (seats, finds, zones), `cast.ts` (the girls' moves), `keira.html` (screens and styling).
-- **Testing extras:** `?autopilot` plays itself, `?intro` shows the opening story, `?companion=george` or `?companion=owl` brings a pet. Scripts are in `tools/couch-round/`. `sweep.cjs` checks that every seat can be reached.
+- **Testing extras:** `?autopilot` plays itself, `?test` adds test starts to the settings card (nothing from a test climb is kept), `?intro` shows the opening story, `?companion=george` or `?companion=owl` brings a pet. Scripts are in `tools/couch-round/`. `sweep.cjs` checks that every seat can be reached.
 - **Publishing:** `.github/workflows/pages.yml` in `couch-world` is a working pattern. Take out its `VITE_SOLO` setting and its extra pages.
 - **Some notes inside the source are old.** `PIPELINE.md` describes the Bob game, and `README_STAGING.md` describes releasing alongside the house. Use their technical detail, not their release steps.
 

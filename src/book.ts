@@ -1,6 +1,7 @@
 // The Book of Weird Things: a field guide that fills in as you meet the world's creatures
 // and oddities. Rare ones only turn up high in the climb. Pictures are rendered from the
 // game's own models the first time the book is opened.
+import { ftFrom } from './feet';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { makePeeper, makeMoth, makeLantern, makeSnapper, Hazard, Platform } from './world';
@@ -27,34 +28,34 @@ export const ENTRIES: Entry[] = [
   { id: 'brick', name: 'Brick Man', creature: true, where: 'Everywhere', text: 'A toy man with a peg on his head, for a hat nobody has found. He guards his seat and will not share it.', make: () => { const h = makeBrickMan(fakePlat); h.m.rotation.y = 0.3; return h.m; } },
   { id: 'crumb', name: 'Crumb', creature: true, where: 'Everywhere', text: 'A bit of toast from a breakfast long ago. It has been running ever since.', make: () => makeCrumb(0, 0, [0, 0]).m },
   { id: 'crayon', name: 'Crayon Guy', creature: true, where: 'Everywhere', text: 'He scribbles a zigzag through the air. Nobody has ever seen what he is drawing.', make: () => makeCrayon(0, 0, [0, 0]).m },
-  { id: 'lantern', name: 'Lint Angler', creature: true, where: 'Above 180 m', text: 'A fish knitted from lint, with a button for an eye. The glowing lure gives pennies. The fish bites.', make: () => makeLantern(0, 0, [0, 0]).m },
-  { id: 'golden', name: 'Golden Peeper', creature: true, rare: true, where: 'Rare, above 350 m', text: 'Lint spun from gold. Poke one for 25 pennies, if you can catch it.', make: () => makePeeper(0, 0, [0, 0], true).m },
-  { id: 'ghost', name: 'Ghost Moth', creature: true, rare: true, where: 'Rare, above 600 m', text: 'Pale, quick and only half there. Worth 15 pennies.', make: () => makeMoth(0, 0, [0, 0], true).m },
+  { id: 'lantern', name: 'Lint Angler', creature: true, where: `Above ${ftFrom(180)} ft`, text: 'A fish knitted from lint, with a button for an eye. The glowing lure gives pennies. The fish bites.', make: () => makeLantern(0, 0, [0, 0]).m },
+  { id: 'golden', name: 'Golden Peeper', creature: true, rare: true, where: `Rare, above ${ftFrom(350)} ft`, text: 'Lint spun from gold. Poke one for 25 pennies, if you can catch it.', make: () => makePeeper(0, 0, [0, 0], true).m },
+  { id: 'ghost', name: 'Ghost Moth', creature: true, rare: true, where: `Rare, above ${ftFrom(600)} ft`, text: 'Pale, quick and only half there. Worth 15 pennies.', make: () => makeMoth(0, 0, [0, 0], true).m },
   { id: 'sockworm', name: 'Inchworm Sock', creature: true, where: 'Everywhere', text: 'Lost its pair so long ago it learned to walk. It is in no hurry.', make: () => makeSockWorm(fakePlat).m },
   { id: 'lolly', name: 'Fuzzy Lollipop', creature: true, where: 'Everywhere', text: 'Cherry, once. Step on it and you are going nowhere fast.', make: () => makeLolly(fakePlat).m },
-  { id: 'ball', name: 'The Empty Hamster Ball', creature: true, where: 'Above 60 m', text: 'It rolls back and forth, back and forth. Nobody is inside. Somebody was.', make: () => makeBall(0, 0, [0, 0]).m },
-  { id: 'teeth', name: "Grandpa's Other Teeth", creature: true, where: 'Above 80 m', text: 'He lost them laughing. They are still laughing.', make: () => makeTeeth(0, 0, [0, 0]).m },
-  { id: 'bunny', name: 'Dust Bunny', where: 'Above 40 m', text: 'Round, soft and pleased to see you. Land on one. It goes boing.', make: () => bunnyMesh().g },
-  { id: 'home', name: 'A Lost Thing Going Home', where: 'Above 40 m', text: 'Somebody upstairs has gone looking for it. So up it goes. Grab on.', make: () => homeThing('kite') },
-  { id: 'breath', name: 'The Warm Breath', rare: true, where: 'Rare, above 120 m', text: 'Warm air from somewhere far below. It smells a little of lake. Somebody very big just sighed.', make: thing('breath', 1.8, 'star') },
+  { id: 'ball', name: 'The Empty Hamster Ball', creature: true, where: `Above ${ftFrom(60)} ft`, text: 'It rolls back and forth, back and forth. Nobody is inside. Somebody was.', make: () => makeBall(0, 0, [0, 0]).m },
+  { id: 'teeth', name: "Grandpa's Other Teeth", creature: true, where: `Above ${ftFrom(80)} ft`, text: 'He lost them laughing. They are still laughing.', make: () => makeTeeth(0, 0, [0, 0]).m },
+  { id: 'bunny', name: 'Dust Bunny', where: `Above ${ftFrom(40)} ft`, text: 'Round, soft and pleased to see you. Land on one. It goes boing.', make: () => bunnyMesh().g },
+  { id: 'home', name: 'A Lost Thing Going Home', where: `Above ${ftFrom(40)} ft`, text: 'Somebody upstairs has gone looking for it. So up it goes. Grab on.', make: () => homeThing('kite') },
+  { id: 'breath', name: 'The Warm Breath', rare: true, where: `Rare, above ${ftFrom(120)} ft`, text: 'Warm air from somewhere far below. It smells a little of lake. Somebody very big just sighed.', make: thing('breath', 1.8, 'star') },
   { id: 'kernel', name: 'Popcorn Kernel', where: 'Everywhere', text: 'Still waiting to pop. One bounce does it.', make: thing('kernel', 0.85, 'popcorn') },
   { id: 'fork', name: 'The Fork', where: 'Everywhere', text: 'Stuck fast. The far end is the springy end.', make: forkPic },
-  { id: 'spoon', name: 'The Spoon', where: 'Above 28 m', text: 'Balanced on a thimble. Sit in the bowl and hold on.', make: thing('spoon', 1.05, 'spoon') },
-  { id: 'comb', name: 'The Comb', where: 'Above 54 m', text: 'Climb the teeth. There is a hair from everyone who ever lived here.', make: () => makeComb(0, 0, 2.2, 1).m },
+  { id: 'spoon', name: 'The Spoon', where: `Above ${ftFrom(28)} ft`, text: 'Balanced on a thimble. Sit in the bowl and hold on.', make: thing('spoon', 1.05, 'spoon') },
+  { id: 'comb', name: 'The Comb', where: `Above ${ftFrom(54)} ft`, text: 'Climb the teeth. There is a hair from everyone who ever lived here.', make: () => makeComb(0, 0, 2.2, 1).m },
   { id: 'oldremote', name: 'The Old Remote', where: 'Everywhere', text: 'From the TV before this one. Every button still works. Channel 7 has one dot too many.', make: thing('remote', 2.3) },
-  { id: 'king', name: 'The Missing King', where: 'Above 60 m', text: 'Every deck in the house has fifty-one cards. This is the other one. It is always the king.', make: thing('card', 1.5, 'moving') },
-  { id: 'puff', name: 'Stale Cheese Puff', where: 'Above 120 m', text: 'It will hold you once. Orange fingers forever.', make: thing('puff', 1.3, 'crumble') },
-  { id: 'tvdinner', name: 'TV Dinner, 1974', where: 'Above 72 m', text: 'Peas, mash and a brownie. Still warm. Nobody knows who is keeping it warm.', make: thing('tray', 2.5) },
-  { id: 'carkeys', name: "Grandpa's Car Keys", where: 'Above 110 m', text: 'They jingle, drop a little change and slip away. Not yet, they say. Not yet.', make: carKeys },
-  { id: 'overdue', name: 'The Overdue Book', rare: true, where: 'Rare, above 150 m', text: 'Very, very late, and too far back to reach. Its pages fell out on the way down. You have been picking them up.', make: overdueBook },
+  { id: 'king', name: 'The Missing King', where: `Above ${ftFrom(60)} ft`, text: 'Every deck in the house has fifty-one cards. This is the other one. It is always the king.', make: thing('card', 1.5, 'moving') },
+  { id: 'puff', name: 'Stale Cheese Puff', where: `Above ${ftFrom(120)} ft`, text: 'It will hold you once. Orange fingers forever.', make: thing('puff', 1.3, 'crumble') },
+  { id: 'tvdinner', name: 'TV Dinner, 1974', where: `Above ${ftFrom(72)} ft`, text: 'Peas, mash and a brownie. Still warm. Nobody knows who is keeping it warm.', make: thing('tray', 2.5) },
+  { id: 'carkeys', name: "Grandpa's Car Keys", where: `Above ${ftFrom(110)} ft`, text: 'They jingle, drop a little change and slip away. Not yet, they say. Not yet.', make: carKeys },
+  { id: 'overdue', name: 'The Overdue Book', rare: true, where: `Rare, above ${ftFrom(150)} ft`, text: 'Very, very late, and too far back to reach. Its pages fell out on the way down. You have been picking them up.', make: overdueBook },
   { id: 'jelly', name: 'Dust Clump', where: 'Everywhere', text: 'Drifts upward forever. Nobody knows where it goes.', make: dustClump },
   { id: 'pencil', name: 'The Chewed Pencil', where: 'Everywhere', text: 'Somebody lost this years ago. Somebody much bigger chews it when he is thinking.', make: () => { const p = lostPencil(); p.scale.setScalar(0.35); return p; } },
   { id: 'wisp', name: 'Lantern Wisp', where: 'Everywhere', text: 'A warm little light that bobs along beside the climb, keeping you company.', make: wisp },
-  { id: 'door', name: 'The Little Door', where: 'Above 100 m', text: 'A door, inside the couch, with light behind it. It is never open when you get close.', make: door },
-  { id: 'stairs', name: 'Stairs to Nowhere', where: 'Above 100 m', text: 'Someone built these once. They stop halfway, with a lamp still lit at the top.', make: stairs },
-  { id: 'eye', name: 'The Eye in the Seam', where: 'Above 90 m', text: 'Somebody very big is looking for something very small. When the eye opens wide, keep moving. He thinks you are lost, and he sends lost things back down.', make: () => { const e = seamEye(); e.userData.setOpen(1); return e; } },
-  { id: 'whale', name: 'Behind the Fabric', rare: true, where: 'Rare, above 500 m', text: 'Something enormous moves slowly behind the fabric wall. It does not seem to notice you. Yet.', make: whale },
-  ...FINDS.map((f) => ({ id: f.id, name: f.name, text: f.text, find: true, rare: f.minM >= 200, where: f.minM ? `Found above ${f.minM} m` : 'Lost down the couch', make: f.make })),
+  { id: 'door', name: 'The Little Door', where: `Above ${ftFrom(100)} ft`, text: 'A door, inside the couch, with light behind it. It is never open when you get close.', make: door },
+  { id: 'stairs', name: 'Stairs to Nowhere', where: `Above ${ftFrom(100)} ft`, text: 'Someone built these once. They stop halfway, with a lamp still lit at the top.', make: stairs },
+  { id: 'eye', name: 'The Eye in the Seam', where: `Above ${ftFrom(90)} ft`, text: 'Somebody very big is looking for something very small. When the eye opens wide, keep moving. He thinks you are lost, and he sends lost things back down.', make: () => { const e = seamEye(); e.userData.setOpen(1); return e; } },
+  { id: 'whale', name: 'Behind the Fabric', rare: true, where: `Rare, above ${ftFrom(500)} ft`, text: 'Something enormous moves slowly behind the fabric wall. It does not seem to notice you. Yet.', make: whale },
+  ...FINDS.map((f) => ({ id: f.id, name: f.name, text: f.text, find: true, rare: f.minM >= 200, where: f.minM ? `Found above ${ftFrom(f.minM)} ft` : 'Lost down the couch', make: f.make })),
 ];
 
 type Log = Record<string, { seen: number; stomp: number }>;
@@ -67,7 +68,10 @@ export class Book {
     try { this.log = JSON.parse(localStorage.getItem(K('ung_book')) || '{}'); } catch { this.log = {}; }
     this.forHouse();
   }
-  private save() { try { localStorage.setItem(K('ung_book'), JSON.stringify(this.log)); } catch { /* storage blocked */ } this.forHouse(); }
+  private kept: string | null = null;
+  /** a test climb: nothing met or found is kept */
+  pretend(on: boolean) { if (on) this.kept ??= JSON.stringify(this.log); else if (this.kept) { this.log = JSON.parse(this.kept); this.kept = null; } }
+  private save() { if (this.kept) return; try { localStorage.setItem(K('ung_book'), JSON.stringify(this.log)); } catch { /* storage blocked */ } this.forHouse(); }
   /** Ship round 6c (S14): the house notebook can read the Book too. It has none of these models or words, so the pages
    *  found so far are left for it as plain words (name, text, kind, seen, stomped) next to the book's own save. */
   private forHouse() {
@@ -140,7 +144,7 @@ export class Book {
       const card = document.createElement('div');
       card.className = 'page' + (got ? '' : ' locked') + (one ? ' rare' : '');
       const img = this.pics[f.id] ? `<img src="${this.pics[f.id]}" alt="">` : '<div class="noimg"></div>';
-      card.innerHTML = `${img}<b>${got ? f.name : '???'}</b><small>${got ? (one ? 'One of a kind' : `x${got.seen}`) : f.minM ? `Above ${f.minM} m` : 'Not found yet'}</small>`;
+      card.innerHTML = `${img}<b>${got ? f.name : '???'}</b><small>${got ? (one ? 'One of a kind' : `x${got.seen}`) : f.minM ? `Above ${ftFrom(f.minM)} ft` : 'Not found yet'}</small>`;
       grid.appendChild(card);
     }
     count.textContent = `${this.findsFound} / ${FINDS.length}`;

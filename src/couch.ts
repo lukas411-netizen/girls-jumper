@@ -1,6 +1,7 @@
 // Inside the couch: the jumper world you reach through the portal under the cushion.
 // Furniture to bounce on, lost things to find, and the dim, fabric-walled space down
 // between the cushions where something is not quite right.
+import { FT } from './feet';
 import * as THREE from 'three';
 import { buttonMesh } from './coins';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -343,12 +344,13 @@ export function makeFindMesh(f: FindDef) {
 }
 
 // ---------- the climb has places: each stretch of the couch has its own cloth ----------
+// They start on round numbers of feet, because feet are what she sees (feet.ts).
 export const ZONES = [
   { m: 0, name: 'Under the Cushions', wall: 0x6a3c50 },
-  { m: 150, name: 'The Springs', wall: 0x2c5660 },
-  { m: 400, name: 'The Lining', wall: 0x3e3a7c },
-  { m: 700, name: 'The Back of the Couch', wall: 0x60401f },
-  { m: 1100, name: 'Where the Light Stops', wall: 0x1a1722 },
+  { m: 500 / FT, name: 'The Springs', wall: 0x2c5660 },
+  { m: 1300 / FT, name: 'The Lining', wall: 0x3e3a7c },
+  { m: 2300 / FT, name: 'The Back of the Couch', wall: 0x60401f },
+  { m: 3600 / FT, name: 'Where the Light Stops', wall: 0x1a1722 },
 ];
 const zc = new THREE.Color(), zc2 = new THREE.Color();
 /** which zone a height is in, and the wall colour there (blended over 40 m at each border) */
