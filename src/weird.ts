@@ -2,6 +2,7 @@
 // code until the art studio's models arrive: floating monoliths with glowing runes, drifting
 // jellyfish, lantern wisps, and a huge pale moon with an eye that follows you.
 import * as THREE from 'three';
+import { drop } from './tidy';
 import { makeThing } from './stuff';
 import { giantSpring, dustClump, giantCoin, thread, seamEye, lostPencil, lostCard, toyBrick, lostSock, popcorn, bigButton, frameSlat } from './couch';
 
@@ -135,6 +136,9 @@ export function overdueBook() {
   return g;
 }
 
+/** what hangs in the background, by name */
+export const BACK: Record<string, () => THREE.Object3D> = { spring: giantSpring, jelly: dustClump, pencil: lostPencil, card: lostCard, brick: toyBrick, sock: lostSock, popcorn, button: bigButton, coin: giantCoin, thread, door, stairs };
+
 export class WeirdScenery {
   pieces: Piece[] = [];
   nextY = 4;
@@ -152,9 +156,9 @@ export class WeirdScenery {
   private bookNext = 150;    // metres: where the overdue book next drifts past
 
   reset() {
-    if (this.whaleObj) { this.scene.remove(this.whaleObj); this.whaleObj = undefined; }
+    if (this.whaleObj) { drop(this.scene, this.whaleObj); this.whaleObj = undefined; }
     this.whaleNext = 40 + Math.random() * 40;
-    for (const p of this.pieces) this.scene.remove(p.obj);
+    for (const p of this.pieces) drop(this.scene, p.obj);
     this.pieces = []; this.nextY = 2; this.slatY = 14; this.slatN = 0; this.bookNext = 150 + Math.random() * 60;
   }
 
@@ -174,8 +178,7 @@ export class WeirdScenery {
     const kind = metres * 3.28084 > 4800 && r < 0.45 ? 'jelly' : high && r < 0.07 ? 'door' : high && r < 0.13 ? 'stairs'
       : r < (springy ? 0.5 : 0.2) ? 'spring' : r < 0.58 ? 'jelly' : r < 0.66 ? 'pencil' : r < 0.72 ? 'card' : r < 0.79 ? 'brick' : r < 0.85 ? 'sock'
       : r < 0.9 ? 'popcorn' : r < 0.94 ? 'button' : r < 0.97 ? 'coin' : 'thread';
-    const make: Record<string, () => THREE.Object3D> = { spring: giantSpring, jelly: dustClump, pencil: lostPencil, card: lostCard, brick: toyBrick, sock: lostSock, popcorn, button: bigButton, coin: giantCoin, thread, door, stairs };
-    const obj = make[kind]();
+    const obj = BACK[kind]();
     if (['jelly', 'pencil', 'door', 'stairs'].includes(kind)) this.onSpot?.(kind);
     if (Math.random() < 0.3) { const w = wisp(); w.position.set((Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3), y + 4, -3 - Math.random() * 6); this.pieces.push({ obj: w, vx: (Math.random() - 0.5) * 0.4, vy: 0, spin: 0, kind: 'wisp', t: Math.random() * 6 }); this.scene.add(w); this.onSpot?.('wisp'); }
     const side = Math.random() < 0.5 ? -1 : 1;
@@ -198,7 +201,7 @@ export class WeirdScenery {
       this.nextY += 6 + Math.random() * 6;
     }
     this.pieces = this.pieces.filter((p) => {
-      if (p.obj.position.y < camY - (p.kind === 'slat' ? 60 : 40)) { this.scene.remove(p.obj); return false; }
+      if (p.obj.position.y < camY - (p.kind === 'slat' ? 60 : 40)) { drop(this.scene, p.obj); return false; }
       p.t += dt;
       p.obj.position.x += p.vx * dt;
       p.obj.position.y += p.vy * dt;
@@ -224,7 +227,7 @@ export class WeirdScenery {
       w.position.x += dt * 2.2; w.position.y += (camY + 6 - w.position.y) * Math.min(1, dt * 0.2);
       w.getObjectByName('tail')!.rotation.y = Math.sin(time * 0.8) * 0.4;
       w.getObjectByName('fin')!.rotation.x = Math.sin(time * 0.6) * 0.3;
-      if (w.position.x > 45) { this.scene.remove(w); this.whaleObj = undefined; this.whaleNext = 70 + Math.random() * 60; }
+      if (w.position.x > 45) { drop(this.scene, w); this.whaleObj = undefined; this.whaleNext = 70 + Math.random() * 60; }
     }
     // The Eye in the Seam. Asleep: no rip at all. When it wakes, the fabric tears open
     // high on one side, the eye opens, watches you, then the seam closes again.
