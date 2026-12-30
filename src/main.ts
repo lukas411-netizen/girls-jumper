@@ -3,7 +3,7 @@ import { APP, onBack, onSleep } from './app';
 import * as THREE from 'three';
 import { kids as madeKids, kidsMade, setPlaying, STORE } from './kids';
 import { applyLook, meetBodies } from './look';
-import { IntroPlayer, markIntroSeen } from './intro';
+import { IntroPlayer, introSeen, markIntroSeen } from './intro';
 import { COUCH_INTRO, couchIntro, makeCouchIntro } from './intro_couch';
 import { TOP_M, TOP_Y, makeTopDoor } from './topdoor';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -201,10 +201,6 @@ let spellT = 0;
 const isMila = () => BDAY && bob === kids[1];
 const isKeira = () => BDAY && bob === kids[0];
 let zzzT = 0;
-// (left from the tag-team days: each girl once had her own boost charge; nothing shows them now)
-const MAX_CHARGES = [1, 2];
-const charges = [1, 2];
-let swapCD = 0;
 let landT = 9, landTop = 0, landD = 0;   // a beat of contact with the cushion before she springs off (drawn, not simulated)
 let pound = false;          // George's ground pound is underway
 // Held for a moment by one of the lost things: sitting in the spoon's bowl before it flings, or running up the comb.
@@ -248,7 +244,7 @@ let kickCD = 0, kickT = 0, kickHits = 0;
 let combo = 0, comboT = 0, bestCombo = 0;
 const COMBO_TIME = 3.5;
 const mult = () => (BDAY ? 1 + combo : 1);
-function refill() { B.boostReady = true; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
+function refill() { B.boostReady = true; if (BDAY) pugCharge = 1; }
 function kick() {
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold) return;
   kickCD = KICK_CD; kickT = KICK_TIME; kickHits = 0;
@@ -298,16 +294,8 @@ book.onNew = (e) => {
 };
 if (scenery instanceof WeirdScenery) scenery.onSpot = (id) => { if (state === 'play' || state === 'dive') book.see(id); };
 let dailyRun = false;
-// couch finds picked up this run; they go straight into the house's inbox so nothing is lost
+// couch finds picked up this run; the Finds box keeps them for good (the count is in the Book's save, book.ts buildFinds)
 let runFinds: string[] = [];
-function sendToHouse(id: string) {
-  try {
-    const h = JSON.parse(localStorage.getItem(K('kmhouse.v1')) || '{}') || {};
-    h.inbox = Array.isArray(h.inbox) ? h.inbox : [];
-    h.inbox.push(id);
-    localStorage.setItem(K('kmhouse.v1'), JSON.stringify(h));
-  } catch { /* storage blocked */ }
-}
 /** has the house's story got that far: topDoor (they found the way out at the very top from the lake side), hoursTold (Mr Nobody said why) */
 function houseKnows(id: string) {
   try { const h = JSON.parse(localStorage.getItem(K('kmhouse.v1')) || 'null'); return BDAY && !STORE && Array.isArray(h?.found) && h.found.includes(id); } catch { return false; }
@@ -369,7 +357,7 @@ function specialSync() {
     // the odd sock is Tuppence's six-toed one: had once the house has turned it into hers, or she has it back
     if (ids.has('sock6') || f.includes('sock6') || f.includes('tupOut')) have.add('sock');
   } catch { /* no house save */ }
-  for (const id of runFinds) if (SPECIAL.includes(id)) have.add(id);
+  for (const id of SPECIAL) if (book.has(id) || runFinds.includes(id)) have.add(id);   // already in the Finds box
   level.have = have;
 }
 // the start platform: a cloud in Jet Set Go, a big old sofa inside the couch
@@ -590,7 +578,7 @@ function play(who?: number, daily?: boolean) {
   audio.startMusic(1);
   audio.setIntensity(1);
   audio.click();
-  if (state === 'over') toTitle();
+  if (state === 'over') { toTitle(); if (BDAY) for (const k of kids) k.root.visible = k === bob; }   // the start screen shows both girls; the climb only hers
   state = 'launch';
   launchT = 0;
   tiltRecenter();
@@ -600,8 +588,8 @@ function play(who?: number, daily?: boolean) {
   show(ui.over, false);
   maxY = 0; runBolts = 0; sentBolts = 0; nextMilestone = 100; perfectStreak = 0;
   gotClear(); runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 };
-  refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; swapCD = 0; kickCD = 0; kickT = 0;
-  hold = null; gum = false; stuck = 0; chan = 4; met = new Set(); stopRide();
+  refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; kickCD = 0; kickT = 0;
+  hold = null; gum = false; stuck = 0; strand = 0; edgeT = 9; chan = 4; met = new Set(); stopRide();
   gaze?.reset(); curse.kind = ''; curse.t = 0;
   setTeamUi();
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
@@ -669,26 +657,6 @@ function groundPound() {
   audio.whoosh(); vibrate(20);
 }
 
-function tag(i: number) {
-  if (!BDAY || (state !== 'play' && state !== 'dive') || paused) return;
-  const cur = heroIdx();
-  if (i === cur || swapCD > 0 || i < 0 || i >= kids.length) return;
-  swapCD = 0.3;
-  const prev = bob;
-  prev.root.visible = false; prev.thrust = 0;
-  bob = kids[i];
-  bob.root.visible = true; bob.spin = 0; bob.twirl = prev.twirl; bob.lean = prev.lean; bob.idle = false;
-  bob.root.position.set(B.x, B.y, B.z);
-  bob.play(B.vy > 1 ? 'jump' : 'fall', 0.05); bob.kick(-5);
-  bubble.visible = false; B.float = 0;
-  B.boostReady = charges[i] > 0;
-  setTeamUi();
-  audio.whoosh(); vibrate(12);
-  const col = i === 0 ? [0xc8b4ff, 0xffffff] : i === 1 ? [0x7fffe0, 0xffffff] : [0xffc66b, 0xffffff];
-  particles.emit(B.x, B.y + 0.7, 0, 22, { color: col, speed: 4.5, size: 0.11, life: 0.45, grow: 1 });
-  pop(['KEIRA!', 'MILA!', 'GEORGE!'][i], 'tag', toScreen(B.x, B.y + 2.1));
-}
-
 function addCombo(at: { x: number; y: number }, label: string) {
   combo = Math.min(combo + 1, 9); comboT = COMBO_TIME; bestCombo = Math.max(bestCombo, combo);
   pop(`${label} x${mult()}`, 'combo', { x: at.x, y: at.y - (combo % 3) * 30 });
@@ -743,14 +711,6 @@ function setKickUi() {
 }
 function setTeamUi() {
   if (!teamEl) return;
-  const cur = heroIdx();
-  teamEl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-    const i = Number(b.dataset.i);
-    b.classList.toggle('on', i === cur);
-    b.classList.toggle('ready', true);
-    const dots = b.querySelector('i');
-    if (dots) dots.textContent = '';
-  });
   const cb = document.getElementById('compBtn');
   if (cb) {
     cb.className = companion ?? '';
@@ -759,9 +719,6 @@ function setTeamUi() {
     cb.innerHTML = companion === 'george' ? `<b>G</b>POUND<i>${pugCharge > 0 ? '•' : ''}</i>` : '<b>O</b>OWL<i>fetch</i>';
   }
 }
-teamEl?.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => {
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); tag(Number(b.dataset.i)); });
-});
 document.getElementById('compBtn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); groundPound(); });
 
 // coming from the house: a way back, and the house can pick who plays
@@ -772,11 +729,6 @@ if (FROM_HOUSE) {
   // they came down the couch from the house, so the way home is as big a ticket as AGAIN, and the start screen is the small one
   const oh = document.getElementById('overHouse'), hm = document.getElementById('home');
   if (oh && hm) { oh.classList.add('gobtn'); oh.innerHTML = 'HOME'; oh.parentElement!.parentElement!.insertBefore(oh, oh.parentElement); hm.innerHTML = '<b>start screen</b>'; }
-}
-// the swap badges wear the girls' faces (the same pictures as the start screen)
-for (const who of ['keira', 'mila']) {
-  const face = document.querySelector<HTMLElement>(`.hero.${who} .face`), badge = document.querySelector<HTMLElement>(`#team .${who} b`);
-  if (face && badge) { const img = getComputedStyle(face).backgroundImage; if (img && img !== 'none') { badge.style.backgroundImage = img; badge.classList.add('pic'); } }
 }
 for (const id of ['houseBtn', 'overHouse']) { const el = document.getElementById(id); if (el) el.onclick = () => { audio.click(); location.href = HOUSE_URL; }; }
 
@@ -808,6 +760,57 @@ function reachG(g: number) {
   return g2;
 }
 
+// ---- SAFE LANDINGS (from Dad's version, round 9). A fall should be your own doing.
+/** how far past the end of a seat still counts: she gets her fingers to it and scrambles on */
+const EDGE = 0.34;
+const EDGE_HANG = 0.15;
+let edgeT = 9;       // seconds since the last fingertip save (drawn as a short hang, see the landing code in step)
+let strand = 0;      // plain bounces in a row with nothing in reach above
+function edgeSave(p: Platform, side: number) {
+  B.x = p.x + side * (p.w / 2 + 0.1); B.vx *= 0.3;
+  land(p);
+  edgeT = 0; shake = Math.max(shake, 0.15); vibrate(18); audio.swish();
+  particles.emit(p.x + side * p.w / 2, p.y + PLAT_H / 2, 0.3, 8, { color: [0xffffff, 0xf3e9d6], speed: 2.2, up: 1.6, size: 0.07, life: 0.4, spread: 0.6 });
+}
+/** a seat that puffs up out of the stuffing when the couch owes her one */
+function puff(x: number, y: number) {
+  const p = level.add('normal', x, y, 1.9); p.group.scale.setScalar(0.001); (p as any).born = 0;
+  particles.emit(x, y, 0, 12, { color: [0xf3e9d6, 0xffffff, 0xd9c3a0], speed: 2.5, up: 0.5, size: 0.11, life: 0.5, grow: 0.8, spread: 1.6 });
+}
+/** how far above `y` the next thing to land on (or climb) is */
+function nextUp(y: number) {
+  let next = Infinity;
+  for (const q of level.platforms) if (!q.broken && q.y > y + 0.4 && q.y < next) next = q.y;
+  for (const c of level.combs) if (c.y + c.h > y + 1.5 && c.y - 0.4 < next) next = Math.max(y + 0.5, c.y - 0.4);
+  return next - y;
+}
+/** from height y: while the next seat is more than a plain bounce away, seats puff up a bounce apart */
+function wayOn(y: number, x: number) {
+  const lim = playHalfW - 1.1; let sx = x, made = 0;
+  for (let i = 0; i < 6 && nextUp(y) > 3.1; i++) {
+    y += 2.6;
+    const side = sx > 0 ? -1 : 1, want = THREE.MathUtils.clamp(sx + side * 1.7, -lim, lim);
+    sx = [want, -want, 0].find((v) => level.free(v, y + 0.2, 0.8)) ?? want;   // not on top of a penny or in a creature's lane, if there is room
+    puff(sx, y); made++;
+  }
+  return made;
+}
+/** whatever was carrying her lets go: if there is no solid seat she could steer onto, one puffs up underneath */
+function safeSeat(vy: number) {
+  if (!BDAY) return;
+  const apex = B.y + (vy * vy) / (2 * G), lo = Math.max(B.y - 5, camY - halfH + 1.6), hi = apex - 0.5;
+  for (const p of level.platforms) {
+    if (p.broken || p.type === 'crumble' || p.type === 'popcorn') continue;
+    const top = p.y + PLAT_H / 2;
+    if (top > lo && top < hi && Math.abs(p.x - B.x) < p.w / 2 + 2.4) return;
+  }
+  const x = THREE.MathUtils.clamp(B.x, -playHalfW + 1.1, playHalfW - 1.1);
+  let y = Math.max(B.y - 1.3, lo + 0.2);
+  for (let i = 0; i < 4 && level.platforms.some((q) => !q.broken && Math.abs(q.x - x) < q.w / 2 + 1.2 && Math.abs(q.y - y) < 0.9); i++) y -= 0.9;
+  puff(x, y); audio.flump();
+  wayOn(y, x);   // let go in the middle of a long empty stretch: a way on from it too
+}
+
 function land(p: Platform) {
   const top = p.y + PLAT_H / 2;
   B.y = top;
@@ -815,6 +818,8 @@ function land(p: Platform) {
   justLanded = true;
   refill(); setTeamUi();
   p.bounce = 1;
+  // a kernel that popped, a leap that was missed: the second plain bounce in a row with nothing in reach puffs up a way on
+  if (BDAY && p.type !== 'spring' && p.type !== 'bunny' && p.type !== 'spoon' && p.type !== 'popcorn' && p.type !== 'star' && nextUp(p.y) > 3.3) { if (++strand >= 2) { strand = 0; if (wayOn(p.y, p.x)) audio.flump(); } } else strand = 0;
   if (p.look) meet(LOOK_PAGE[p.look]);
   if (pound) {
     // George's ground pound lands: a mega bounce, and crumbly platforms are smashed to bits
@@ -980,7 +985,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   if (BDAY && runFinds.length) {
     const uniq = [...new Set(runFinds)];
     const thumbs = uniq.slice(0, 4).map((id) => { const p = book.pic(id); return p ? `<img src="${p}" alt="">` : ''; }).join('');
-    row(String(runFinds.length), runFinds.length === 1 ? (FIND_NAMES[uniq[0]] ?? 'A find') : `${runFinds.length} things from the couch`, 'Waiting for you in the house', 'Brought home', `<span class="thumbs">${runFinds.length > 1 ? thumbs : ''}</span>`)
+    row(String(runFinds.length), runFinds.length === 1 ? (FIND_NAMES[uniq[0]] ?? 'A find') : `${runFinds.length} things from the couch`, 'Safe in your Finds box', 'Found', `<span class="thumbs">${runFinds.length > 1 ? thumbs : ''}</span>`)
       .querySelector('.ic')!.innerHTML = runFinds.length === 1 && book.pic(uniq[0]) ? `<img src="${book.pic(uniq[0])}" alt="">` : String(runFinds.length);
   }
   const pages = runNew.filter((id) => !FIND_NAMES[id]);
@@ -1102,7 +1107,6 @@ window.addEventListener('keydown', (e) => {
   }
   if (state === 'intro') { if (e.code === 'Escape' || e.code === 'Enter') introPlayer?.skip(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-  if (e.code === 'Digit1') tag(0); else if (e.code === 'Digit2') tag(1); else if (e.code === 'Digit3') tag(2);
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -1220,7 +1224,8 @@ if (BDAY) {
   $('pickMila').onclick = () => { pickHero(1); setHome(); };
   $('dailyBtn').onclick = () => play(heroSel, true);
   const bookEl = $('book');
-  $('bookBtn').onclick = () => { audio.unlock(); audio.click(); book.build($('bookGrid'), $('bookCount'), tip); show(bookEl, true); show(ui.menu, false); try { localStorage.setItem(K('ung_book_seen'), String(book.found)); } catch { /* storage blocked */ } setHome(); };
+  $('bookBtn').onclick = () => { audio.unlock(); audio.click(); $('bookTitle').textContent = 'Book of Weird Things'; book.build($('bookGrid'), $('bookCount'), tip); show(bookEl, true); show(ui.menu, false); try { localStorage.setItem(K('ung_book_seen'), String(book.found)); } catch { /* storage blocked */ } setHome(); };
+  $('findsBtn').onclick = () => { audio.unlock(); audio.click(); $('bookTitle').textContent = 'Finds'; book.buildFinds($('bookGrid'), $('bookCount')); $('bookGrid').scrollTop = 0; show(bookEl, true); show(ui.menu, false); };
   $('bookBack').onclick = () => { audio.click(); show(bookEl, false); show(ui.menu, true); };
 }
 function setDailyLabel() {
@@ -1228,6 +1233,8 @@ function setDailyLabel() {
   if (el) { const n = streakNow(); el.textContent = n > 0 ? `${n} day streak` : 'A new tower every day'; }
   const bc = document.getElementById('bookBtnN');
   if (bc) bc.textContent = `${book.found}`;
+  const fn = document.getElementById('findsN'), ft = document.getElementById('findsT');
+  if (fn && ft) { fn.textContent = String(book.findsFound); ft.textContent = String(book.findsTotal); }
   const bt = document.getElementById('bookBtnT');
   if (bt) bt.textContent = String(BOOK_TOTAL);
   pickHero(heroSel, false); setHome();
@@ -1326,7 +1333,7 @@ function hazardsAndPowers(dt: number) {
       bob.thrust = 1.3;
       if (Math.random() < 0.7) particles.emit(B.x, B.y - 0.1, 0, 2, { color: [0xff7a1a, 0xffd23f, 0xffffff], speed: 1.5, up: -6, size: 0.16, life: 0.4, grow: 0.6 });
     }
-    if (B.rush <= 0) { B.vy = 10; refill(); setTeamUi(); endRide(); }
+    if (B.rush <= 0) { B.vy = 10; refill(); setTeamUi(); endRide(); safeSeat(10); }
   }
   for (const h of level.hazards) {
     if (!h.alive) continue;
@@ -1361,7 +1368,6 @@ function hazardsAndPowers(dt: number) {
       addCombo(toScreen(h.x, hazY(h) + 1.1), 'CLOSE CALL');
     }
   }
-  if (swapCD > 0) swapCD -= dt;
   if (kickT > 0) kickT -= dt;
   if (kickCD > 0) kickCD = Math.max(0, kickCD - dt);
   if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
@@ -1539,6 +1545,12 @@ function step(dt: number) {
           const top = p.y + PLAT_H / 2;
           if (prevY >= top - 0.02 && B.y <= top && Math.abs(B.x - p.x) < p.w / 2 + 0.28) { land(p); break; }
         }
+        // just past the end of a seat is a fingertip save, not a miss
+        if (BDAY && !justLanded) for (const p of level.platforms) {
+          if (p.broken) continue;
+          const top = p.y + PLAT_H / 2, dx = B.x - p.x;
+          if (prevY >= top - 0.02 && B.y <= top && Math.abs(dx) < p.w / 2 + 0.28 + EDGE) { edgeSave(p, Math.sign(dx) || 1); break; }
+        }
         // the start cloud is a trampoline until you leave it behind
         if (startCloud.visible && prevY >= -0.02 && B.y <= 0 && Math.abs(B.x) < 1.6) {
           B.y = 0; B.vy = BOUNCE + 2; bob.kick(9); audio.boing(0.8); refill(); setTeamUi();
@@ -1561,7 +1573,7 @@ function step(dt: number) {
       for (const f of level.finds) {
         if (!f.alive || Math.abs(f.x - B.x) > 0.7 || Math.abs(f.y - (B.y + 0.7)) > 0.9) continue;
         f.alive = false;
-        runFinds.push(f.def.id); sendToHouse(f.def.id); book.see(f.def.id); if (f.def.id === 'key') keySync();
+        runFinds.push(f.def.id); book.see(f.def.id); if (f.def.id === 'key') keySync();
         if (SPECIAL.includes(f.def.id)) { level.have.add(f.def.id); tapeMarks(); }
         audio.magic(); vibrate(25);
         gotIt(f.def.id, toScreen(f.x, f.y));
@@ -1574,7 +1586,7 @@ function step(dt: number) {
       else if (m >= TOP_M && level.cap < Infinity) startTop();
       // air pose
       bob.idle = false;
-      (bob as any).hang = BDAY && B.rush > 0 ? 1 : 0;
+      (bob as any).hang = BDAY && (B.rush > 0 || edgeT < EDGE_HANG) ? 1 : 0;
       if (B.rush > 0) bob.play(BDAY ? 'jump' : 'boost', 0.1); else if (bob.busy('flip')) { /* let the somersault finish */ } else if (B.vy < -3) bob.play('fall', 0.2); else if (B.vy > 1 && bob.pose !== 'boost') bob.play('jump', 0.12);
       bob.lean = THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1);
       bob.twirl += (B.vx * 0.06 - bob.twirl) * Math.min(1, dt * 8);
@@ -1615,7 +1627,7 @@ function step(dt: number) {
     maxY = Math.max(maxY, B.y);
     camTargetY = Math.max(camTargetY, B.y + 2.6);
     if (t >= 1) {
-      state = 'play'; B.z = 0; B.vy = 11; refill(); setTeamUi(); bob.spin = 0; bob.twirl = 0; fovKick = 0;
+      state = 'play'; B.z = 0; B.vy = 11; refill(); setTeamUi(); bob.spin = 0; bob.twirl = 0; fovKick = 0; safeSeat(11);
       bob.kick(-5);
       shake = 0.2;
     }
@@ -1662,9 +1674,13 @@ function step(dt: number) {
   } else {
     // Landing: she stays folded on the cushion for a few hundredths of a second, then
     // springs up to where the simulation already is. Only what is drawn lags; the physics doesn't.
-    landT += dt;
+    landT += dt; edgeT += dt;
     let dy = 0;
-    if (state === 'play' && landT < 0.5 && B.y > landTop) {
+    if (state === 'play' && edgeT < 0.6 && B.y > landTop) {
+      // a fingertip save: she drops to arm's length beside the seat, hangs for a blink, then hauls herself up after the simulation
+      if (edgeT < EDGE_HANG) { dy = landTop - 0.95 * Math.sin(Math.min(1, edgeT / (EDGE_HANG * 0.6)) * Math.PI / 2) - B.y; landD = -dy; }
+      else dy = -landD * Math.exp(-(edgeT - EDGE_HANG) * 12);
+    } else if (state === 'play' && landT < 0.5 && B.y > landTop) {
       const HOLD = 0.055;
       if (landT < HOLD) { dy = landTop - 0.05 * (landT / HOLD) - B.y; landD = -dy; }
       else dy = -landD * Math.exp(-(landT - HOLD) * 15);
@@ -1835,17 +1851,13 @@ function tapeUpdate() {
   if (next) { nextEl.innerHTML = `${next.pic}<span>${next.name} ${next.m}+</span>`; nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
 }
 
-let tagHint = false;
 function updateHud() {
   if (state === 'play' || state === 'dive') {
     ui.height.textContent = String(Math.floor(maxY * METERS));
     tapeUpdate();
     ui.hudBolts.textContent = String(runBolts);
-    const friend = false;
     ui.boostPip.classList.toggle('ready', B.boostReady || B.rush > 0);
-    ui.boostPip.classList.toggle('tagme', friend);
     ui.boostPip.classList.toggle('fx', B.rush > 0 || B.magnet > 0);
-    if (teamEl && friend !== tagHint) { tagHint = friend; const cur = heroIdx(); teamEl.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => b.classList.toggle('tagme', friend && Number(b.dataset.i) !== cur && charges[Number(b.dataset.i)] > 0)); }
     if (curseEl) { show(curseEl, curse.t > 0); if (curse.t > 0) curseEl.textContent = 'CURSED: ' + CURSE_NAMES[curse.kind as Curse].replace('!', '') + ' ' + Math.ceil(curse.t); }
     ui.boostPip.textContent = BDAY ? (B.rush > 0 ? 'HOLD ON!' : B.magnet > 0 ? `MAGNET ${Math.ceil(B.magnet)}` : '')
       : B.rush > 0 ? 'ROCKET RUSH!' : B.magnet > 0 ? `MAGNET ${Math.ceil(B.magnet)}` : B.boostReady ? 'ROCKET READY' : 'RECHARGING…';
@@ -1899,7 +1911,7 @@ function frame(now: number) {
 }
 
 // Build every shader once before the first jump, so nothing stutters the first time it shows up mid-climb:
-// the other girl on a swap (13 shaders at once, over a second on a slow tablet), a lost thing, Harold's eye.
+// the other girl on the next climb (13 shaders at once, over a second on a slow tablet), a lost thing, Harold's eye.
 function warm() {
   try {
     renderer.compile(scene, camera);   // walks hidden things too
@@ -1959,9 +1971,9 @@ function warm() {
   warm();
   requestAnimationFrame(frame);
   // Coming down through the couch you land on the start screen, with whoever led the way picked.
-  // The story of how they got here plays on the way in, every time (Luke, 2026-11-27): one tap on Skip ends it.
+  // The story of how they got here plays on the first visit (it used to play every time they came down from the house). One tap on Skip ends it.
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
-  if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE)) startIntro();
-  (window as any).__game = { scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };
+  if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE || (!autopilot && !introSeen(COUCH_INTRO.id)))) startIntro();
+  (window as any).__game = { scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };
 })();

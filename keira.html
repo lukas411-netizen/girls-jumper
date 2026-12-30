@@ -5,6 +5,10 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#2f8cff">
+<script>/* the game below is the untouched original; this only keeps its saves apart from the house game */
+(function(){try{var S=Storage.prototype,g=S.getItem,t=S.setItem,r=S.removeItem,L=window.localStorage,P='jumper.';
+if(g.call(L,P+'made')===null){['keiramila.save.v1','ung_book','ung_book_seen','ung_hero','ung_runs','ung_daily'].forEach(function(k){var v=g.call(L,k);if(v!==null)t.call(L,P+k,v)});t.call(L,P+'made','1')}
+S.getItem=function(k){return g.call(this,this===L?P+k:k)};S.setItem=function(k,v){t.call(this,this===L?P+k:k,v)};S.removeItem=function(k){r.call(this,this===L?P+k:k)}}catch(e){}})()</script>
 <title>Couch World</title>
 <style>
   :root {
@@ -194,8 +198,7 @@
   #team button b { font-size: 26px; line-height: 1; font-weight: 400; text-shadow: 0 0 10px currentColor; }
   #team button i { font-style: normal; font-size: 18px; line-height: 10px; height: 10px; letter-spacing: 2px; }
   #team button.ready { opacity: .9; }
-  #team button.on { opacity: 1; transform: translateY(-6px) scale(1.06); box-shadow: 0 0 22px -4px currentColor, inset 0 0 18px -8px currentColor; }
-  #team .keira { color: #c8b4ff; } #team .mila { color: #7fffe0; } #team .george { color: #ffc66b; } #team .owl { color: #e8d0a8; }
+  #team .george { color: #ffc66b; } #team .owl { color: #e8d0a8; }
   #team #compBtn { width: 64px; border-style: dashed; margin-left: 6px; }
   #team #compBtn i { font-size: 11px; letter-spacing: 0; font-family: 'Fredoka', sans-serif; font-weight: 700; }
   #houseBtn { color: #7fffe0; }
@@ -242,9 +245,9 @@
   #team { left: 0; right: 0; transform: none; justify-content: space-between; padding: 0 10px; gap: 0; pointer-events: none; bottom: calc(var(--safe-bot) + 10px); }
   #team button { width: 60px; height: 56px; border-radius: 18px; font-size: 12px; pointer-events: auto; }
   #team button b { font-size: 22px; }
-  #team .mila { order: 3; }
+
   #team #compBtn { order: 2; margin-left: auto; margin-right: 8px; width: 56px; }
-  #team button.tagme { opacity: 1; animation: pulse .7s infinite; box-shadow: 0 0 22px -2px currentColor; }
+
   #boostPip, #boostPip.ready, #boostPip.tagme { display: none; top: calc(var(--safe-top) + 96px); bottom: auto; font-size: 13px; padding: 4px 12px; animation: none; }
   #boostPip.fx { display: block; opacity: 1; background: rgba(14,12,34,.7); color: #ffc66b; border: 1.5px solid #ffc66b; box-shadow: 0 0 14px -3px #ffb04a; }
   body:has(#over:not(.hidden)) #toast { opacity:0 !important; }
@@ -358,9 +361,9 @@
   .page img, .page .noimg { background:var(--paper2) !important; } .page.locked img { background:none !important; filter:brightness(0) !important; opacity:.3 !important; } .page.locked b { color:rgba(27,20,36,.45) !important; }
   .page.rare { border-color:var(--gold) !important; box-shadow:none !important; } .page.rare b { color:#8a5a12 !important; }
   #team button { background:var(--paper); color:var(--k) !important; border:var(--edge); box-shadow:0 3px 0 var(--k); backdrop-filter:none; font:800 11px 'Shantell Sans','Nunito',sans-serif; opacity:.6; }
-  #team button b { font:800 20px 'Londrina Solid','Fraunces',serif; text-shadow:none; } #team .keira b { color:var(--ck); } #team .mila b { color:var(--cm); }
-  #team button.on { opacity:1; box-shadow:0 3px 0 var(--k), 0 0 0 3px var(--gold); } #team button.ready { opacity:.92; }
-  #team button.tagme { box-shadow:0 3px 0 var(--k), 0 0 0 4px #7fffe0; }
+  #team button b { font:800 20px 'Londrina Solid','Fraunces',serif; text-shadow:none; }
+  #team button.ready { opacity:.92; }
+
 
 
   /* ============ lost and found: every label is something that fell down the back of the couch ============ */
@@ -368,7 +371,7 @@
     --slab:'Alfa Slab One','Rockwell',serif; --type:'Special Elite','Courier New',monospace; --mark:'Permanent Marker','Comic Sans MS',cursive; --toy:'Titan One','Arial Black',sans-serif;
     --lift:0 3px 0 rgba(0,0,0,.45), 0 8px 14px rgba(0,0,0,.4); }
   body { font-family:var(--type); }
-  .tapeb, #wallet, .chip, #home, #overHouse, #quit, #bookBack, #houseBtn, #bookBtn { background:var(--tapec) !important; color:var(--ink) !important; border:0 !important; outline:0 !important; border-radius:0 !important; box-shadow:0 2px 5px rgba(0,0,0,.45) !important;
+  .tapeb, #wallet, .chip, #home, #overHouse, #quit, #bookBack, #houseBtn, #bookBtn, #findsBtn { background:var(--tapec) !important; color:var(--ink) !important; border:0 !important; outline:0 !important; border-radius:0 !important; box-shadow:0 2px 5px rgba(0,0,0,.45) !important;
     font:400 16px/1 var(--type) !important; letter-spacing:0 !important; padding:7px 11px 4px !important; text-shadow:none !important; height:auto !important; min-width:0 !important; min-height:0 !important; width:auto !important;
     clip-path:polygon(0 0,98% 0,100% 30%,98% 60%,100% 100%,2% 100%,0 70%,2% 35%); backdrop-filter:none !important; }
   /* ---- title: mismatched letters ---- */
@@ -390,7 +393,7 @@
   /* ---- start screen ---- */
   #menu { gap:14px; padding:0 22px; bottom:calc(var(--safe-bot) + 20px); }
   #corner { position:fixed; left:calc(12px + var(--safe-l)); top:calc(var(--safe-top) + 12px); display:flex; gap:10px; align-items:center; animation-delay:.3s !important; }
-  #corner svg { display:none; } #bookBtn::before { content:'Book '; } #houseBtn::before { content:'House'; }
+  #corner svg { display:none; } #bookBtn::before { content:'Book '; } #findsBtn::before { content:'Finds '; } #findsBtn { display:block; transform:rotate(2deg); } #findsBtn b { font:inherit; } #houseBtn::before { content:'House'; }
   #bookBtn { display:block; transform:rotate(-3deg); position:relative; } #bookBtn b { font:inherit; } #houseBtn { transform:rotate(2deg); }
   #bookBtn .dot { position:absolute; top:-9px; right:-9px; min-width:20px; height:20px; border-radius:50%; background:var(--red); color:#fff; border:0; font:400 12px/20px var(--slab); text-align:center; padding:0 4px; }
   #soundBtn { all:unset; cursor:pointer; width:44px; height:44px; border-radius:50%; background:repeating-conic-gradient(#a9a39a 0 9deg,#7d776f 9deg 18deg); box-shadow:0 3px 0 rgba(0,0,0,.45); display:grid; place-items:center; position:relative; }
@@ -454,11 +457,11 @@
   body:has(#over:not(.hidden)) #toast { opacity:0 !important; }
   #hint { bottom:calc(var(--safe-bot) + 100px) !important; left:50% !important; right:auto !important; translate:-50% 0; width:max-content; max-width:74vw; background:var(--tapec); color:var(--ink) !important; font:400 15px/1.35 var(--type) !important; padding:8px 14px 5px; box-shadow:0 2px 5px rgba(0,0,0,.45); text-shadow:none !important; -webkit-text-stroke:0 !important; rotate:1.5deg; }
   #team button { all:unset; cursor:pointer; pointer-events:auto; position:relative; width:58px; height:58px; border-radius:50%; text-align:center; font-size:0 !important; box-shadow:inset 0 -5px 8px rgba(0,0,0,.2), inset 0 4px 6px rgba(255,255,255,.35), 0 3px 0 rgba(0,0,0,.45); opacity:.62; transition:transform .15s, opacity .15s; }
-  #team .keira { background:var(--red); } #team .mila { background:var(--tick); } #compBtn { background:var(--tapec); }
-  #team button b { font:400 26px/58px var(--toy) !important; text-shadow:none; } #team .keira b { color:#fff !important; } #team .mila b { color:var(--tickink) !important; }
-  #team button i { position:absolute; left:0; right:0; bottom:4px; font:400 11px/1 var(--type); color:inherit; opacity:.75; letter-spacing:2px; font-style:normal; } #team .keira i { color:#fff; } #team .mila i { color:var(--tickink); }
-  #team button.on { opacity:1; transform:scale(1.08); box-shadow:inset 0 -5px 8px rgba(0,0,0,.2), inset 0 4px 6px rgba(255,255,255,.35), 0 3px 0 rgba(0,0,0,.45), 0 0 0 3px var(--card) !important; }
-  #team button.ready { opacity:.95; } #team button.tagme { box-shadow:inset 0 -5px 8px rgba(0,0,0,.2), 0 3px 0 rgba(0,0,0,.45), 0 0 0 4px #7fffe0 !important; }
+  #compBtn { background:var(--tapec); }
+  #team button b { font:400 26px/58px var(--toy) !important; text-shadow:none; }
+  #team button i { position:absolute; left:0; right:0; bottom:4px; font:400 11px/1 var(--type); color:inherit; opacity:.75; letter-spacing:2px; font-style:normal; }
+
+  #team button.ready { opacity:.95; }
   /* the kick ring: a tailor's chalk circle that fills as the kick comes back */
   #kick { position:fixed; left:50%; bottom:calc(var(--safe-bot) + 12px); width:62px; height:62px; margin-left:-31px; z-index:7; pointer-events:none; opacity:.8; transition:transform .18s cubic-bezier(.3,1.6,.5,1), opacity .2s; }
   #kick svg { width:100%; height:100%; overflow:visible; filter:drop-shadow(0 3px 0 rgba(0,0,0,.4)); }
@@ -500,10 +503,7 @@
   .fromhouse #loading { color:transparent; }
   .fromhouse #loading::after { margin-top:0; width:26px; height:26px; border-width:3px; border-color:rgba(251,248,240,.35); border-right-color:transparent; }
 
-  /* ship round: swap badges wear the girls' faces in their house colours; the way home is a full ticket */
-  #team .keira { background:#7a2e3a !important; } #team .mila { background:#eaa63c !important; }
-  #team button b.pic { position:absolute; inset:4px; border-radius:50%; background:center/cover no-repeat; font-size:0 !important; line-height:0 !important; }
-  #team button:has(b.pic) i { display:none; }
+  /* the way home is a full ticket */
   #overHouse.gobtn { background:var(--card) !important; color:var(--ink) !important; rotate:3deg; font:400 30px/66px var(--slab) !important; box-shadow:none !important; width:100% !important; height:66px !important; padding:0 0 0 44px !important; letter-spacing:.06em !important; clip-path:none; }
   #overHouse.gobtn::after { content:'No. 0013'; }
 </style>
@@ -523,6 +523,7 @@
   <div id="corner">
     <button id="houseBtn" class="cbtn hidden" aria-label="Back to the house"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M6 10v9h12v-9"/></svg></button>
     <button id="bookBtn" class="cbtn wide" aria-label="The Book of Weird Things"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.6-5-2-8-1.500v13c3-.5 6-.1 8 1.500 2-1.600 5-2 8-1.500v-13c-3-.5-6-.1-8 1.500z"/><path d="M12 6v13"/></svg><b><span id="bookBtnN">0</span>/<span id="bookBtnT">21</span></b><span id="bookNew" class="dot hidden"></span></button>
+    <button id="findsBtn" class="cbtn" aria-label="Your finds"><b><span id="findsN">0</span>/<span id="findsT">13</span></b></button>
     <button id="soundBtn" class="cbtn" aria-label="Sound">
       <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="white"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg>
     </button>
@@ -549,8 +550,6 @@
 <div id="kick" class="hidden" aria-hidden="true"><svg viewBox="0 0 60 60"><circle class="bg" cx="30" cy="30" r="25"/><circle class="fg" cx="30" cy="30" r="25" transform="rotate(-90 30 30)"/>
   <polygon class="ic" points="32.7,16.8 34.0,24.0 41.3,22.5 37.1,28.6 43.2,32.7 36.0,34.0 37.5,41.3 31.4,37.1 27.3,43.2 26.0,36.0 18.7,37.5 22.9,31.4 16.8,27.3 24.0,26.0 22.5,18.7 28.6,22.9"/></svg></div>
 <div id="team" class="hidden">
-  <button data-i="0" class="keira" aria-label="Tag in Keira"><b>K</b>KEIRA<i>•</i></button>
-  <button data-i="1" class="mila" aria-label="Tag in Mila"><b>M</b>MILA<i>••</i></button>
   <button id="compBtn" class="hidden" aria-label="Companion"></button>
 </div>
 <div id="curse" class="hidden"></div>
@@ -586,7 +585,7 @@
 
 <div id="book" class="hidden">
   <div class="panel">
-    <div class="top"><button id="bookBack" class="pill">Back</button><h3>Book of Weird Things</h3><span id="bookCount"></span></div>
+    <div class="top"><button id="bookBack" class="pill">Back</button><h3 id="bookTitle">Book of Weird Things</h3><span id="bookCount"></span></div>
     <div id="bookGrid"></div>
   </div>
 </div>

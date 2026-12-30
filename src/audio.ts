@@ -147,6 +147,8 @@ export class Audio {
     this.tone('sine', 900, 1500, 0.35, 0.18, 0.55);
   }
   // the spin kick: a quick air swish, and a solid thwack when it lands
+  /** a seat puffing up out of the stuffing: a soft flump */
+  flump() { this.tone('sine', 160, 90, 0.18, 0.35); this.hiss(0.12, 0.25, 600, 200, 0, 0.8); }
   swish() { this.hiss(0.22, 0.55, 900, 5200, 0, 1.4); this.tone('sine', 520, 180, 0.16, 0.18); }
   thwack() { this.tone('sine', 190, 55, 0.2, 0.9); this.tone('square', 420, 120, 0.09, 0.3); this.hiss(0.1, 0.6, 2600, 700, 0, 0.9); [988, 1319].forEach((f, i) => this.tone('triangle', f, f, 0.14, 0.22, 0.05 + i * 0.06)); }
   // the fabric wall tearing open: a long ragged rip made of dozens of tiny snapping threads

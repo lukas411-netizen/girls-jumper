@@ -6,6 +6,7 @@ exports.open = async (query = '', opts = {}) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
+  if (!opts.story) await page.addInitScript(() => { try { Storage.prototype.setItem.call(localStorage, 'jumper.km.intros.v1', '{"couch":1}'); } catch { /* blank page */ } });   // the opening story plays on a first visit; most tests start after it
   if (opts.seed !== undefined) await page.addInitScript((seed) => { let s = seed >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, opts.seed);
   if (opts.init) await page.addInitScript(opts.init);
   if (opts.clock) await page.clock.install({ time: new Date('2026-11-28T10:00:00') });
