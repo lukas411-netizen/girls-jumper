@@ -13,7 +13,7 @@ import { TOP_M, TOP_Y, makeTopDoor } from './topdoor';
 import { FT, comma, feet, ftFrom, ftText } from './feet';
 import { PLAN, Weather } from './weather';
 import { MEET, SPOTS } from './climb';
-import { makeStatic, phaseOf } from './static';
+import { makeStatic, phaseOf, sparkArt } from './static';
 import { halo, setGlow } from './glow';
 import { Surprises } from './surprise';
 import * as climbs from './climbs';
@@ -2045,7 +2045,7 @@ const STEP = 1 / 120;
 function frame(now: number) {
   requestAnimationFrame(frame);
   if (state === 'play' && !paused) sharp.frame(now - last);
-  let dt = Math.min(0.1, (now - last) / 1000);
+  let dt = Math.max(0, Math.min(0.1, (now - last) / 1000));   // never backwards: the first frame can be stamped just before the loading ended
   last = now;
   if (state === 'loading') return;
   if (paused) dt = 0;
@@ -2095,6 +2095,7 @@ function warm() {
     });
     renderer.setScissorTest(true); renderer.setScissor(0, 0, 2, 2);   // two dots of it is enough, and quick
     draw();
+    for (const t of [...sparkArt(), ...weather.storm.bolts]) renderer.initTexture(t);   // the sparks and the lightning swap between three pictures
   } catch (e) { console.warn('warm-up skipped', e); }
   for (const f of undo) f();
   renderer.setScissorTest(false); setGlow(0); drop(scene, kit);

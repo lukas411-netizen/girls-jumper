@@ -9,7 +9,7 @@ const fluff = new THREE.MeshStandardMaterial({ color: 0xe9e4ee, roughness: 1, em
 const LUMP = new THREE.IcosahedronGeometry(1, 2), PLANE = new THREE.PlaneGeometry(1, 1);
 let arts: THREE.Texture[] | undefined;
 /** a jagged spark from side to side, drawn afresh (nothing from Dad's version) */
-function sparkArt() {
+export function sparkArt() {
   return arts ??= [0, 1, 2].map(() => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
     const line = (amp: number) => { const p: [number, number][] = [[0, 64]]; for (let x = 40; x < 1000; x += 26 + Math.random() * 38) p.push([x, 64 + (Math.random() * 2 - 1) * amp * Math.min(1, x / 160, (1024 - x) / 160)]); p.push([1024, 64]); return p; };

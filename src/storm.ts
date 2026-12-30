@@ -59,7 +59,7 @@ export class Storm {
   private next = 0; private life = 0; private roll = 0; private t = 0; private pick = 0;
   private g = new THREE.Group();
   private clouds: { m: THREE.Mesh; lit: THREE.Mesh; u: number; dy: number; sp: number }[] = [];
-  private bolts: THREE.Texture[]; private bolt: THREE.Mesh; private shaft: THREE.Mesh; private flash: THREE.Mesh;
+  readonly bolts: THREE.Texture[]; private bolt: THREE.Mesh; private shaft: THREE.Mesh; private flash: THREE.Mesh;
   constructor(scene: THREE.Scene, private sound: { thunder(near: boolean): void; brew(): void }) {
     const plane = new THREE.PlaneGeometry(1, 1);
     const mesh = (map: THREE.Texture, color: number, add: boolean, z: number, order: number) => {
