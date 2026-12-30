@@ -645,7 +645,7 @@ function play(who?: number, daily?: boolean, from = state === 'over' ? testFt : 
   maxY = 0; runBolts = 0; runGoods = { button: 0, thread: 0 }; sentBolts = 0; nextMilestone = 250; perfectStreak = 0;
   gotClear(); runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 };
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; kickCD = 0; kickT = 0;
-  hold = null; gum = false; stuck = 0; strand = 0; edgeT = 9; chan = 4; met = new Set(); stopRide();
+  hold = null; gum = false; stuck = 0; strand = 0; edgeDX = 0; chan = 4; met = new Set(); stopRide();
   gaze?.reset(); curse.kind = ''; curse.t = 0;
   setTeamUi();
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
@@ -850,15 +850,15 @@ function reachG(g: number) {
 }
 
 // ---- SAFE LANDINGS (from Dad's version, round 9). A fall should be your own doing.
-/** how far past the end of a seat still counts: she gets her fingers to it and scrambles on */
+/** how far past the end of a seat still counts: she is pulled onto the end of it and bounces off the top like any landing */
 const EDGE = 0.34;
-const EDGE_HANG = 0.15;
-let edgeT = 9;       // seconds since the last fingertip save (drawn as a short hang, see the landing code in step)
+let edgeDX = 0;      // how far beside the seat she still is drawn after a near miss; it closes in a few frames
 let strand = 0;      // plain bounces in a row with nothing in reach above
 function edgeSave(p: Platform, side: number) {
-  B.x = p.x + side * (p.w / 2 + 0.1); B.vx *= 0.3;
+  // always from on top: she used to be drawn hanging beside the seat, which read as jumping from the middle of it (Luke, 2026-12-29)
+  const x = p.x + side * (p.w / 2 - 0.05); edgeDX = B.x - x; B.x = x; B.vx *= 0.3;
   land(p);
-  edgeT = 0; shake = Math.max(shake, 0.15); vibrate(18); audio.swish();
+  shake = Math.max(shake, 0.15); vibrate(18); audio.swish();
   particles.emit(p.x + side * p.w / 2, p.y + PLAT_H / 2, 0.3, 8, { color: [0xffffff, 0xf3e9d6], speed: 2.2, up: 1.6, size: 0.07, life: 0.4, spread: 0.6 });
 }
 /** a seat that puffs up out of the stuffing when the couch owes her one */
@@ -1729,7 +1729,7 @@ function step(dt: number) {
       else if (m >= TOP_M && level.cap < Infinity) startTop();
       // air pose
       bob.idle = false;
-      (bob as any).hang = BDAY && (B.rush > 0 || edgeT < EDGE_HANG) ? 1 : 0;
+      (bob as any).hang = BDAY && B.rush > 0 ? 1 : 0;
       if (B.rush > 0) bob.play(BDAY ? 'jump' : 'boost', 0.1); else if (bob.busy('flip')) { /* let the somersault finish */ } else if (B.vy < -3) bob.play('fall', 0.2); else if (B.vy > 1 && bob.pose !== 'boost') bob.play('jump', 0.12);
       bob.lean = THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1);
       bob.twirl += (B.vx * 0.06 - bob.twirl) * Math.min(1, dt * 8);
@@ -1818,18 +1818,14 @@ function step(dt: number) {
   } else {
     // Landing: she stays folded on the cushion for a few hundredths of a second, then
     // springs up to where the simulation already is. Only what is drawn lags; the physics doesn't.
-    landT += dt; edgeT += dt;
+    landT += dt; edgeDX *= Math.exp(-dt * 22);
     let dy = 0;
-    if (state === 'play' && edgeT < 0.6 && B.y > landTop) {
-      // a fingertip save: she drops to arm's length beside the seat, hangs for a blink, then hauls herself up after the simulation
-      if (edgeT < EDGE_HANG) { dy = landTop - 0.95 * Math.sin(Math.min(1, edgeT / (EDGE_HANG * 0.6)) * Math.PI / 2) - B.y; landD = -dy; }
-      else dy = -landD * Math.exp(-(edgeT - EDGE_HANG) * 12);
-    } else if (state === 'play' && landT < 0.5 && B.y > landTop) {
+    if (state === 'play' && landT < 0.5 && B.y > landTop) {
       const HOLD = 0.055;
       if (landT < HOLD) { dy = landTop - 0.05 * (landT / HOLD) - B.y; landD = -dy; }
       else dy = -landD * Math.exp(-(landT - HOLD) * 15);
     }
-    bob.root.position.set(B.x, B.y + dy, B.z);
+    bob.root.position.set(B.x + edgeDX, B.y + dy, B.z);
     (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null;
   }
   if (BDAY) updateRide(dt);
@@ -2153,5 +2149,5 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE || (!autopilot && !introSeen(COUCH_INTRO.id)))) startIntro();
-  (window as any).__game = { scenery, weather, surprise, climbs, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get slip() { return slip; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
+  (window as any).__game = { scenery, weather, surprise, climbs, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeDX() { return edgeDX; }, get girl() { return bob; }, get slip() { return slip; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
 })();
