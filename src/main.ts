@@ -1,4 +1,8 @@
 import './boot';   // first: who the two kids are, and the player's words for them (ship round 6b)
+import * as purse from './purse';
+import { flyTo, burst, bump } from './pickups';
+import { goodPic, Good, Pic } from './coins';
+import { makeBrickMan } from './lost';
 import { APP, onBack, onSleep } from './app';
 import * as THREE from 'three';
 import { kids as madeKids, kidsMade, setPlaying, STORE } from './kids';
@@ -29,7 +33,7 @@ import { Gaze } from './eye';
 import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow } from './daily';
-import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
+import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, makeGood, SNAP_CYCLE, SNAP_OPEN } from './world';
 import { popKernel, SPOON_HOLD, spoonDip, COMB_STEP, Comb, homeThing, HOME_KINDS, HomeKind, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makeThing } from './stuff';
 import { SKINS, ALL_PALETTES } from './palettes';
 import { load as loadSave, store, sendPennies, K, STAGE } from './save';
@@ -392,6 +396,7 @@ function tiltSample(deg: number) {
 }
 function tiltRecenter() { tilt.calib = 0.5; tilt.sum = 0; tilt.n = 0; tilt.zero = tilt.gamma; }
 let camY = 0, camTargetY = 0, camBlend = 0, camBlendTarget = 0, shake = 0, fovKick = 0;
+let runGoods: Record<Good, number> = { button: 0, thread: 0 };   // buttons and thread picked up this climb
 let maxY = 0, runBolts = 0, sentBolts = 0, boltCombo = 0, boltComboT = 0, nextMilestone = 100;
 let launchT = 0, diveT = 0, overT = 0;
 const dive = { x0: 0, y0: 0 };
@@ -480,6 +485,10 @@ const TIPS: Record<string, string> = {
 // the same tips, in the words of whoever is playing: Keira kicks, Mila punches
 function tip(id: string) { return TIPS[id]; }   // playthrough round 4: Mila kicks too now (a sideways somersault kick)
 const moveWord = () => 'kick';
+/** the counters: what she has altogether, on the start screen and in the climb */
+const chips: Record<purse.Kind, HTMLElement> = { coins: $('chipCoins'), button: $('chipButton'), thread: $('chipThread') };
+for (const [k, p] of [['coin', 'p1'], ['button', 'button'], ['thread', 'thread']] as const) document.documentElement.style.setProperty(`--pic-${k}`, `url(${goodPic(p)})`);
+function setPurse() { const p = purse.have(); for (const k of purse.KINDS) document.querySelector(`#purse [data-k=${k}]`)!.textContent = String(p[k]); }
 function setWallet() { ui.wallet.textContent = String(save.bolts); }
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
@@ -512,7 +521,7 @@ function toTitle() {
   show(ui.title, true); show(ui.menu, true); show(ui.hud, false); show(ui.over, false); show(ui.skins, false);
   ui.title.classList.remove('out');
   show($('wallet'), !BDAY);
-  setWallet();
+  setWallet(); setPurse();
   if (BDAY) setDailyLabel();
   audio.setIntensity(0);
 }
@@ -586,7 +595,7 @@ function play(who?: number, daily?: boolean) {
   ui.title.classList.add('out');
   show(ui.menu, false);
   show(ui.over, false);
-  maxY = 0; runBolts = 0; sentBolts = 0; nextMilestone = 100; perfectStreak = 0;
+  maxY = 0; runBolts = 0; runGoods = { button: 0, thread: 0 }; sentBolts = 0; nextMilestone = 100; perfectStreak = 0;
   gotClear(); runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 };
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; kickCD = 0; kickT = 0;
   hold = null; gum = false; stuck = 0; strand = 0; edgeT = 9; chan = 4; met = new Set(); stopRide();
@@ -630,18 +639,43 @@ function boost() {
 
 // a coin picked up: a penny chinks, silver rings and says what it was worth
 function pickCoin(b: Bolt, quiet = false) {
+  const at = toScreen(b.x, b.y);
+  if (b.good) return pickGood(b.good, at, b, quiet);
   if (b.v > 1) {
-    collect(b.v, true); if (!quiet) audio.silver(b.v);
+    collect(b.v, true, at, b.v === 25 ? 'p25' : 'p10'); if (!quiet) audio.silver(b.v);
     pop('+' + b.v * mult(), 'plus', toScreen(b.x, b.y + 0.6));
     particles.emit(b.x, b.y, 0, b.v >= 25 ? 16 : 10, { color: [0xdde3ec, 0xffffff, 0xbfefff], speed: 5, size: 0.09, life: 0.5 });
   } else {
-    collect(1, quiet);
+    collect(1, quiet, at);
     particles.emit(b.x, b.y, 0, 8, { color: [0xe08a4f, 0xffd2a8, 0xffffff], speed: 4, size: 0.08, life: 0.4 });
   }
 }
-function collect(n: number, silent = false) {
-  runBolts += n * mult();
+/** coins earned: kept at once, and one flies from where they came from (her, unless told) to the counter */
+function collect(n: number, silent = false, from?: { x: number; y: number }, pic: Pic = 'p1') {
+  const got = n * mult();
+  runBolts += got;
+  if (BDAY) { purse.add('coins', got); send('coins', got, from ?? toScreen(B.x, B.y + 0.8), pic); }
   if (!silent) { audio.coin(boltCombo); boltCombo++; boltComboT = 0.6; }
+}
+
+/** a button or a spool of thread: the bigger show, as in Dad's version (a chime, a ring and glints, a spin, then into the counter) */
+function pickGood(k: Good, at: { x: number; y: number }, b: { x: number; y: number }, quiet = false) {
+  runGoods[k]++; purse.add(k, 1);
+  if (k === 'button') { book.see('button'); if (!quiet) audio.button(runGoods.button - 1); } else if (!quiet) audio.spool(runGoods.thread - 1);
+  vibrate(15);
+  burst(ui.pops, at.x, at.y, k);
+  particles.emit(b.x, b.y, 0, 12, { color: k === 'button' ? [0xe04a36, 0xfff4d6] : [0x4a9ade, 0xfff4d6], speed: 4, size: 0.08, life: 0.45 });
+  send(k, 1, at, k);
+}
+// what is still on its way to a counter: the counter only goes up when it lands
+const inAir: Record<purse.Kind, number> = { coins: 0, button: 0, thread: 0 };
+function send(k: purse.Kind, n: number, from: { x: number; y: number }, pic: Pic) {
+  inAir[k] += n;
+  flyTo(ui.pops, from, chips[k], goodPic(pic), k !== 'coins', () => {
+    inAir[k] -= n;
+    if (state !== 'play' && state !== 'dive') return;
+    bump(chips[k]); if (k === 'coins') audio.drop(); else audio.till();
+  });
 }
 
 function groundPound() {
@@ -962,7 +996,7 @@ function countUp(el: HTMLElement, to: number, fmt: (n: number) => string, delay:
   requestAnimationFrame(tick);
 }
 function showRecap(score: number, isBest: boolean, prevBest: number) {
-  const recap = $('recap'); recap.classList.remove('skip');
+  const recap = $('recap'); recap.classList.remove('skip'); recap.scrollTop = 0;
   recap.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) recap.classList.add('skip'); };
   const zone = zoneOf(score), nz = nextZone(score);
   $('overTitle').textContent = isBest ? 'Your highest climb yet!' : score >= prevBest * 0.8 && score > 30 ? 'So close to your best' : score < 20 ? 'Oof. Shake it off' : 'Nice climb';
@@ -980,8 +1014,13 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     d.innerHTML = `<span class="ic">${icon}</span><span>${kick ? `<small class="kick">${kick}</small>` : ''}<b>${title}</b><small>${sub}</small></span>${extra}`;
     rows.appendChild(d); return d;
   };
-  const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "penny" : "pennies"}` : 'No pennies this time', BDAY ? (FROM_HOUSE && runBolts > 0 ? 'House money when you get home' : '') : `Your jar holds ${save.bolts}`);
-  if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, (n) => `${n} ${n === 1 ? "penny" : "pennies"}`, 1300, 600);
+  if (BDAY) {   // coins, buttons and thread side by side: one short row, so the ticket stays short
+    const kept = purse.have(), d = document.createElement('div'); d.className = 'goods st'; d.style.setProperty('--i', String(i++));
+    d.innerHTML = ([['', runBolts, kept.coins], ['button', runGoods.button, kept.button], ['thread', runGoods.thread, kept.thread]] as const)
+      .map(([k, got, all]) => `<span><i class="nut ${k}"></i><b>+${got}</b><small>have ${all}</small></span>`).join('');
+    rows.appendChild(d);
+    if (runBolts > 0) countUp(d.querySelector('b')!, runBolts, (n) => `+${n}`, 1300, 600);
+  } else row('<span class="nut"></span>', `${runBolts} coins`, `Your jar holds ${save.bolts}`);
   if (BDAY && runFinds.length) {
     const uniq = [...new Set(runFinds)];
     const thumbs = uniq.slice(0, 4).map((id) => { const p = book.pic(id); return p ? `<img src="${p}" alt="">` : ''; }).join('');
@@ -1103,9 +1142,11 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
     if (state === 'intro') { introPlayer?.next(); return; }
+    if (cardUp()) return;
     if (state === 'title') play(); else if (state === 'over' && overT > 1) play(); else boost();
   }
   if (state === 'intro') { if (e.code === 'Escape' || e.code === 'Enter') introPlayer?.skip(); return; }
+  if (e.code === 'Escape' && cardUp()) { backOnce(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1150,11 +1191,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) toggl
 // even where the page is not told it is hidden, and the Android back button steps back one thing at a time:
 // out of the story, the Book or the look shop, into a pause, off the score card, and from the start screen home.
 onSleep(() => { togglePause(true); audio.sleep(); });
+/** the Book or the settings card is open over the start page */
+function cardUp() { return state === 'title' && ['book', 'settings'].some((id) => !$(id).classList.contains('hidden')); }
 function backOnce(): boolean {
   const up = (id: string) => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); };
   if (state === 'loading') return true;
   if (state === 'intro') { introPlayer?.skip(); return true; }
   if (up('book')) { $('bookBack').click(); return true; }
+  if (up('settings')) { settings(false); return true; }
   if (state === 'skins') { closeSkins(); return true; }
   if (paused) return true;
   if (state === 'play' || state === 'dive' || state === 'launch') { togglePause(true); return true; }
@@ -1216,16 +1260,21 @@ function setHome() {
     : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   const bar = document.getElementById('bookBar'); if (bar) bar.style.width = (book.found / BOOK_TOTAL * 100).toFixed(0) + '%';
   let seen = 0; try { seen = Number(localStorage.getItem(K('ung_book_seen')) || 0); } catch { /* storage blocked */ }
-  const nb = document.getElementById('bookNew'); if (nb) { const n = book.found - seen; show(nb, n > 0); nb.textContent = String(n); }
+  for (const id of ['bookNew', 'setNew']) { const nb = document.getElementById(id); if (nb) { const n = book.found - seen; show(nb, n > 0); nb.textContent = String(n); } }
 }
+/** the settings card on the start page: the Book, the Finds box and the sound */
+function settings(on: boolean) { show($('settings'), on); }
 $('play').onclick = () => play(BDAY ? heroSel : undefined, BDAY ? false : undefined);
 if (BDAY) {
   $('pickKeira').onclick = () => { pickHero(0); setHome(); };
   $('pickMila').onclick = () => { pickHero(1); setHome(); };
   $('dailyBtn').onclick = () => play(heroSel, true);
   const bookEl = $('book');
-  $('bookBtn').onclick = () => { audio.unlock(); audio.click(); $('bookTitle').textContent = 'Book of Weird Things'; book.build($('bookGrid'), $('bookCount'), tip); show(bookEl, true); show(ui.menu, false); try { localStorage.setItem(K('ung_book_seen'), String(book.found)); } catch { /* storage blocked */ } setHome(); };
-  $('findsBtn').onclick = () => { audio.unlock(); audio.click(); $('bookTitle').textContent = 'Finds'; book.buildFinds($('bookGrid'), $('bookCount')); $('bookGrid').scrollTop = 0; show(bookEl, true); show(ui.menu, false); };
+  $('bookBtn').onclick = () => { audio.unlock(); audio.click(); settings(false); $('bookTitle').textContent = 'Book of Weird Things'; book.build($('bookGrid'), $('bookCount'), tip); show(bookEl, true); show(ui.menu, false); try { localStorage.setItem(K('ung_book_seen'), String(book.found)); } catch { /* storage blocked */ } setHome(); };
+  $('findsBtn').onclick = () => { audio.unlock(); audio.click(); settings(false); $('bookTitle').textContent = 'Finds'; book.buildFinds($('bookGrid'), $('bookCount')); $('bookGrid').scrollTop = 0; show(bookEl, true); show(ui.menu, false); };
+  $('setBtn').onclick = () => { audio.unlock(); audio.click(); settings(true); };
+  $('setBack').onclick = () => { audio.click(); settings(false); };
+  $('settings').onclick = (e) => { if (e.target === e.currentTarget) settings(false); };   // a tap beside the card closes it too
   $('bookBack').onclick = () => { audio.click(); show(bookEl, false); show(ui.menu, true); };
 }
 function setDailyLabel() {
@@ -1855,7 +1904,8 @@ function updateHud() {
   if (state === 'play' || state === 'dive') {
     ui.height.textContent = String(Math.floor(maxY * METERS));
     tapeUpdate();
-    ui.hudBolts.textContent = String(runBolts);
+    if (BDAY) { const p = purse.have(); for (const k of purse.KINDS) { const el = chips[k].lastElementChild!, t = String(p[k] - inAir[k]); if (el.textContent !== t) el.textContent = t; } }
+    else ui.hudBolts.textContent = String(runBolts);
     ui.boostPip.classList.toggle('ready', B.boostReady || B.rush > 0);
     ui.boostPip.classList.toggle('fx', B.rush > 0 || B.magnet > 0);
     if (curseEl) { show(curseEl, curse.t > 0); if (curse.t > 0) curseEl.textContent = 'CURSED: ' + CURSE_NAMES[curse.kind as Curse].replace('!', '') + ' ' + Math.ceil(curse.t); }
@@ -1923,6 +1973,7 @@ function warm() {
     for (const [l, t] of [['kernel', 'popcorn'], ['puff', 'crumble'], ['fork', 'fork'], ['spoon', 'spoon'], ['remote', 'normal'], ['tray', 'normal'], ['card', 'moving'], ['bunny', 'bunny'], ['breath', 'star']] as const) add(makeThing(l, t, 0, 0, 1.6, 0).group);
     for (const h of [makePeeper(0, 0, r), makePeeper(0, 0, r, true), makeMoth(0, 0, r), makeMoth(0, 0, r, true), makeLantern(0, 0, r), makeSnapper(seat), makeSockWorm(seat), makeLolly(seat), makeBall(0, 0, r), makeTeeth(0, 0, r)]) add(h.m);
     for (const v of [1, 10, 25] as const) add(makePenny(0, 0, v).m);
+    add(makeGood('button', 0, 0).m); add(makeGood('thread', 0, 0).m); add(makeBrickMan(seat).m);
     add(makeComb(0, 0, 4.3, 1).m); add(makeKeys(0, 0).m); add(makePower('magnet', 0, 0, undefined, true).m); add(makePower('home', 0, 0, 'kite').m);
     renderer.compile(kit, camera, scene);
   } catch (e) { console.warn('warm-up skipped', e); }
@@ -1975,5 +2026,5 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE || (!autopilot && !introSeen(COUCH_INTRO.id)))) startIntro();
-  (window as any).__game = { scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };
+  (window as any).__game = { scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, get combo() { return combo; }, hz: { makeBrickMan, makeGood, makePenny, makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, safeSeat, wayOn, nextUp, get edgeT() { return edgeT; }, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, get runGoods() { return runGoods; }, purse, particles };
 })();

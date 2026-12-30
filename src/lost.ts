@@ -1,5 +1,5 @@
-// Creatures made from the things that get lost down a couch: a little man built of toy
-// bricks, a crumb with legs, a crayon that has learned to walk.
+// Creatures made from the things that get lost down a couch: a little plastic toy
+// man, a crumb with legs, a crayon that has learned to walk.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Hazard, Platform } from './world';
@@ -21,33 +21,61 @@ function limb(len: number, r: number, m: THREE.Material, name: string) {
   return pivot;
 }
 
-// ---------- Brick Man: stacked toy bricks, marches up and down the seat he lives on ----------
-const BRICK = [0xe23b35, 0x2f7fe0, 0xf5c531, 0x35b06a];
-// playthrough round 4 (Luke: "Brick Man does not read as a toy brick"): every brick has its studs on top and the hard
-// shine of new plastic, so he reads as a stack of toy bricks from across the couch
-const STUD = new THREE.CylinderGeometry(0.05, 0.05, 0.05, 16);
-function brick(w: number, h: number, d: number, c: number, studs: number) {
-  const g = new THREE.Group(); const m = mat(c, { roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08 });
-  g.add(new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.02), m));
-  for (let i = 0; i < studs; i++) for (const sz of [-1, 1]) {
-    const s = new THREE.Mesh(STUD, m); s.position.set((i - (studs - 1) / 2) * (w / studs), h / 2 + 0.022, sz * d * 0.25); g.add(s);
-  }
-  return g;
+// ---------- Brick Man: a little plastic toy man, marches up and down the seat he lives on ----------
+// Luke 2026-12-29: the classic toy figure: a round head like a drum with a peg on top for clipping things on, and a
+// painted-on face. (He was a stack of bricks before.) No toy maker's name or logo goes on him anywhere.
+const PLASTIC = new Map<number, THREE.Material>();
+const plastic = (c: number) => { let m = PLASTIC.get(c); if (!m) { m = mat(c, { roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08 }); PLASTIC.set(c, m); } return m; };
+const SKIN = 0xf7c92b;
+const OUTFITS: [number, number][] = [[0xe23b35, 0x2f6fd0], [0x2f7fe0, 0x3a3f4a], [0x35b06a, 0x8a5a34], [0xf4f0e6, 0xe23b35]];   // shirt, trousers
+const HIP_Y = -0.21, HEAD_R = 0.17, HEAD_H = 0.25;
+let toyKit: ReturnType<typeof makeToyKit> | undefined;
+function makeToyKit() {
+  // the head: a drum with softly rounded edges
+  const r = 0.045, pts = [new THREE.Vector2(0, -HEAD_H / 2)];
+  for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i / 5 * Math.PI / 2; pts.push(new THREE.Vector2(HEAD_R - r + Math.cos(a) * r, -HEAD_H / 2 + r + Math.sin(a) * r)); }
+  for (let i = 0; i <= 5; i++) { const a = i / 5 * Math.PI / 2; pts.push(new THREE.Vector2(HEAD_R - r + Math.cos(a) * r, HEAD_H / 2 - r + Math.sin(a) * r)); }
+  pts.push(new THREE.Vector2(0, HEAD_H / 2));
+  // the chest: wide at the belt, narrow at the shoulders
+  const sh = new THREE.Shape(); sh.moveTo(-0.2, 0); sh.lineTo(0.2, 0); sh.lineTo(0.145, 0.29); sh.lineTo(-0.145, 0.29); sh.closePath();
+  const chest = new THREE.ExtrudeGeometry(sh, { depth: 0.17, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 }); chest.translate(0, 0, -0.085);
+  // the face is paint: a clear sheet wrapped round the front of the head, with two dots and a smile on it
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160; const g = c.getContext('2d')!;
+  g.fillStyle = g.strokeStyle = '#17110f'; g.lineCap = 'round';
+  for (const s of [-1, 1]) { g.beginPath(); g.ellipse(128 + s * 40, 60, 14, 16, 0, 0, 7); g.fill(); }
+  g.lineWidth = 9; g.beginPath(); g.arc(128, 66, 52, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
+  g.fillStyle = '#ffffff'; for (const s of [-1, 1]) { g.beginPath(); g.arc(128 + s * 40 + 4, 54, 4.5, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const arc = 2.3;
+  return {
+    head: new THREE.LatheGeometry(pts, 32), peg: new THREE.CylinderGeometry(0.075, 0.075, 0.06, 24), neck: new THREE.CylinderGeometry(0.075, 0.075, 0.05, 16), chest,
+    face: new THREE.CylinderGeometry(HEAD_R + 0.002, HEAD_R + 0.002, HEAD_H - 0.06, 28, 1, true, -arc / 2, arc),
+    paint: new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }),
+    hips: new RoundedBoxGeometry(0.42, 0.08, 0.2, 2, 0.015), leg: new RoundedBoxGeometry(0.195, 0.25, 0.19, 2, 0.018), foot: new RoundedBoxGeometry(0.195, 0.085, 0.29, 2, 0.018),
+    upper: new THREE.CapsuleGeometry(0.052, 0.1, 4, 12), fore: new THREE.CapsuleGeometry(0.048, 0.08, 4, 12), cuff: new THREE.CylinderGeometry(0.028, 0.028, 0.06, 10),
+    hand: new THREE.TorusGeometry(0.045, 0.02, 8, 16, Math.PI * 1.5),   // the C-shaped grip
+  };
 }
 export function makeBrickMan(p: Platform): Hazard {
-  const m = new THREE.Group(); const body = new THREE.Group(); m.add(body);
-  const ci = Math.floor(Math.random() * BRICK.length);
-  const legs: THREE.Object3D[] = [];
-  for (const s of [-1, 1]) { const l = brick(0.2, 0.22, 0.3, BRICK[(ci + 1) % 4], 1); l.position.set(s * 0.12, -0.34, 0); body.add(l); legs.push(l); }
-  const torso = brick(0.5, 0.3, 0.32, BRICK[ci], 4); torso.position.y = -0.06; body.add(torso);
-  const head = brick(0.36, 0.28, 0.3, BRICK[2] === BRICK[ci] ? 0xf7f1e3 : BRICK[2], 2); head.position.y = 0.24; body.add(head);
-  face(head, 0.02, 0.15, 0.085, 0.05);
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.02), BLACK); mouth.position.set(0, -0.08, 0.155); head.add(mouth);
-  const arms: THREE.Object3D[] = [];
+  const K = (toyKit ??= makeToyKit());
+  const m = new THREE.Group(), body = new THREE.Group(); m.add(body);
+  const [shirt, trousers] = OUTFITS[Math.floor(Math.random() * OUTFITS.length)], S = plastic(shirt), T = plastic(trousers), Y = plastic(SKIN);
+  const put = (to: THREE.Object3D, geo: THREE.BufferGeometry, mt: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); to.add(o); return o; };
+  const legs: THREE.Group[] = [], arms: THREE.Group[] = [];
   for (const s of [-1, 1]) {
-    const a = new THREE.Group(); a.position.set(s * 0.29, 0.04, 0);
-    const b = brick(0.12, 0.26, 0.16, BRICK[ci], 1); b.position.y = -0.1; a.add(b); a.rotation.z = s * 0.35; body.add(a); arms.push(a);
+    const l = new THREE.Group(); l.position.set(s * 0.105, HIP_Y, 0); body.add(l); legs.push(l);   // they swing from the hip, stiff as the toy's
+    put(l, K.leg, T, 0, -0.125); put(l, K.foot, T, 0, -0.2075, 0.05);
   }
+  put(body, K.hips, T, 0, -0.18); put(body, K.chest, S, 0, -0.14);
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group(); a.position.set(s * 0.195, 0.09, 0); a.rotation.z = s * 0.26; body.add(a); arms.push(a);
+    put(a, K.upper, S, 0, -0.045);
+    const f = new THREE.Group(); f.position.set(0, -0.11, 0); f.rotation.x = -0.75; a.add(f);
+    put(f, K.fore, S, 0, -0.035); put(f, K.cuff, Y, 0, -0.105); put(f, K.hand, Y, 0, -0.165).rotation.z = -Math.PI * 0.25;
+  }
+  put(body, K.neck, Y, 0, 0.175);
+  const head = new THREE.Group(); head.position.y = 0.195 + HEAD_H / 2; body.add(head);
+  put(head, K.head, Y); put(head, K.peg, Y, 0, HEAD_H / 2 + 0.028); put(head, K.face, K.paint);
   const x = p.x, y = p.y + 0.17 + 0.46;
   m.position.set(x, y, 0.15);
   return { kind: 'brick', x, y, vx: (Math.random() < 0.5 ? -1 : 1) * 0.7, m, alive: true, t: Math.random() * 5, range: [-1, 1], plat: p, parts: { body, legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], head } };
@@ -124,8 +152,8 @@ export function updateLost(h: Hazard, dt: number): boolean {
       h.x = pl.x + off; h.y = pl.y + 0.17 + 0.46;
     }
     const s = Math.sin(h.t * 9);
-    P.legL.position.y = -0.34 + Math.max(0, s) * 0.07; P.legR.position.y = -0.34 + Math.max(0, -s) * 0.07;
-    P.armL.rotation.x = s * 0.7; P.armR.rotation.x = -s * 0.7;
+    P.legL.rotation.x = s * 0.6; P.legR.rotation.x = -s * 0.6;
+    P.armL.rotation.x = -s * 0.7; P.armR.rotation.x = s * 0.7;
     P.body.rotation.z = s * 0.07; P.body.rotation.y += ((h.vx > 0 ? 0.55 : -0.55) - P.body.rotation.y) * Math.min(1, dt * 8);
     h.m.position.set(h.x, h.y + Math.abs(s) * 0.03, 0.15);
     return true;

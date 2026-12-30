@@ -126,6 +126,28 @@ export class Audio {
     this.tone('square', 988 * p, 988 * p, 0.06, 0.22);
     this.tone('square', 1319 * p, 1319 * p, 0.16, 0.22, 0.06);
   }
+  /** a struck bell: a note with its two overtones */
+  private bell(f: number, when = 0, vol = 0.2, dur = 0.5) { this.tone('sine', f, f, dur, vol, when); this.tone('sine', f * 2.76, f * 2.76, dur * 0.5, vol * 0.35, when); this.tone('sine', f * 5.4, f * 5.4, dur * 0.25, vol * 0.2, when); }
+  /** a button picked up (from Dad's version): a plastic click, then a warm chime a step higher each time */
+  button(n = 0) {
+    const p = Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][n % 10] / 12);
+    this.hiss(0.025, 0.32, 3800, 3800, 0, 2.5); this.tone('sine', 900, 600, 0.03, 0.18);
+    this.bell(784 * p, 0.02, 0.2, 0.45); this.bell(1175 * p, 0.09, 0.22, 0.7);
+  }
+  /** a spool of thread: a plucked string and the whirr of it unwinding */
+  spool(n = 0) {
+    const p = Math.pow(2, [0, 2, 4, 7, 9][n % 5] / 12);
+    [392, 587, 784].forEach((f, i) => { this.tone('triangle', f * p, f * p * 0.985, 0.32, 0.3, i * 0.07); this.tone('square', f * p * 2, f * p * 2, 0.03, 0.05, i * 0.07); });
+    for (let i = 0; i < 7; i++) this.hiss(0.03, 0.16, 2400 + i * 260, 1800, 0.05 + i * 0.035, 3);
+  }
+  /** a button or a spool landing in its counter (Dad's version): the till going ka-ching */
+  till() {
+    this.hiss(0.05, 0.4, 1800, 900, 0, 2); this.tone('square', 160, 90, 0.05, 0.12);
+    for (let i = 0; i < 5; i++) this.hiss(0.03, 0.15, 5000 + Math.random() * 3000, 6000, 0.04 + i * 0.025, 3);
+    this.bell(2637, 0.09, 0.24, 0.8); this.bell(3520, 0.1, 0.12, 0.6);
+  }
+  /** a coin dropping in with the others */
+  drop() { this.tone('sine', 2637, 2600, 0.07, 0.09); this.tone('sine', 4186, 4100, 0.05, 0.04, 0.01); }
   spring() {
     this.tone('sine', 160, 1400, 0.45, 0.6);
     this.tone('triangle', 320, 2000, 0.35, 0.2, 0.03);
